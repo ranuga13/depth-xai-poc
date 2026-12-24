@@ -1,0 +1,468 @@
+# FYP POC - Implementation Roadmap and Decision Log
+
+Project: Depth-Consistent and Occlusion-Aware Explanation of 2D Object Detectors (DORP-XAI).
+
+Status: 1-23 completed according to the reported experiments; 24-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
+
+## Research objective and experimental logic
+
+The POC investigates whether physical scene roles and relative depth can provide structured black-box explanations of 2D detections under partial occlusion. The detector being explained remains YOLO11n. The progression deliberately replaces annotation-based inputs in stages so that the effect of predicted depth and then predicted geometry can be examined separately. D-RISE is an external comparison baseline.
+
+## Completed work (1-20)
+
+### 1 - Project setup
+
+-   Implemented: Python environment, repository structure, data, source, experiments and results folders.
+-   Decision: Keep detector, dataset, roles, depth, perturbation and metrics in separate modules; run experiments from the repository root.
+
+
+- Repository: `depth-xai-poc-02/`; use `src/datasets`, `src/detector`, `src/roles`, `src/depth`, `src/perturbation`, `src/metrics`, `src/experiments`, `data`, and `results`.
+- Execution convention: `python -m src.experiments.<script>` from the repository root; absolute package imports beginning with `src`.
+- Dependencies used across the POC include Ultralytics, OpenCV, NumPy, pandas and Hugging Face Transformers. Exact pinned versions should be recovered from the repository for reproducibility.
+
+### 2 - KINS loader
+
+-   Implemented: JSON loading, image/annotation/category lookup and occlusion ratio calculation.
+-   Decision: Use KINS/KITTI because visible and amodal annotations support physical occlusion analysis. Occlusion ratio = `1 - i_area/a_area`.
+
+
+- Input: `data/annotations/update_train_2020.json`; images under `data/images/training/image_2/`.
+- Dataset inventory reported: 7,476 images, 95,460 annotations, eight categories (cyclist, pedestrian, rider, car, tram, truck, van, misc).
+- `KINSLoader` in `src/datasets/kins_loader.py` indexes images by ID, annotations by image, and category names by ID; it also retrieves annotations by ID.
+- Relevant fields: `i_segm`, `a_segm`, `i_bbox`, `a_bbox`, `i_area`, `a_area`, `oco_id`, `ico_id`. Visible geometry describes observable pixels; amodal geometry estimates the full object including hidden parts. Guard against zero amodal area.
+
+### 3 - Target filtering
+
+-   Implemented: Select moderately occluded cars with usable visible geometry.
+-   Decision: Start with a controlled target class and suitable examples rather than all object classes.
+
+
+- Use `sample_filter.py` to identify car targets with partial occlusion and sufficient observable geometry. The exact original filter cutoffs are not confirmed here.
+- The initial goal is to isolate the effect of scene roles without mixing many object categories or severe target-matching failures. Selection bias must be acknowledged later.
+
+### 4 - Visualization
+
+-   Implemented: Visualize visible and amodal target regions and nearby objects.
+-   Decision: Manually verify annotation interpretation before automated experiments.
+
+
+- Inspect the original image alongside visible and amodal polygons and bounding boxes; check the hidden region as amodal minus visible mask.
+- Verify that the annotation and image dimensions correspond, and that the foreground object is plausible visually. These checks establish a reference for later automated inference.
+
+### 5 - Detector wrapper
+
+-   Implemented: YOLO11n inference wrapper returning class, confidence and bbox.
+-   Decision: Use a pretrained detector as a black box; no detector retraining required.
+
+
+- Module: `src/detector/yolo_detector.py`; default weights `yolo11n.pt`.
+- For each prediction return `class_id`, `class_name`, `confidence`, and `bbox` in xyxy coordinates. The same detector is used on original and perturbed images.
+- The detector is not trained on the selected examples as part of this POC. Its internal activations are not required.
+
+### 6 - Target matching
+
+-   Implemented: Associate the KINS target with a YOLO detection using class and bbox IoU.
+-   Decision: Use visible target bbox and minimum IoU of 0.30; retain the same target identity across perturbations through matching.
+
+
+- Module: `src/detector/target_matcher.py`; convert KINS xywh boxes to xyxy before computing intersection over union.
+- Select the highest-IoU same-class prediction meeting the threshold. IoU = intersection area / union area.
+- A low threshold permits partial-occlusion cases but can admit weak associations. Record matching IoU for diagnosis rather than treating every accepted match as equally reliable.
+
+### 7 - Scene roles
+
+-   Implemented: Target, foreground occluder and local context masks.
+-   Decision: Separate physical roles instead of treating every image region equally. Initially use KINS geometry; context is a local region excluding target and selected occluder.
+
+
+- Module: `src/roles/scene_roles.py`; rasterize annotation polygons into image-sized binary masks.
+- Target role: visible target pixels, not the invisible amodal region. Occluder role: visible pixels of the selected foreground instance. Context role: local window around the target (1.5 times amodal bbox) excluding both selected masks.
+- Context may include other objects; it is not synonymous with pure background. This role definition is an explicit design choice.
+
+### 8 - Occluder selection refinement
+
+-   Implemented: Refine the KINS reference occluder using occlusion ordering and overlap between candidate visible mask and hidden target region.
+-   Decision: Select the physical foreground object rather than merely any nearby object.
+
+
+- Compute the hidden target region as amodal mask minus visible mask. Use annotation ordering and candidate visible overlap with this hidden region (at least 10 pixels in the reported implementation); select the candidate with maximum overlap.
+- This produces the annotation-assisted reference occluder. It is not an inference mechanism suitable for an ordinary unannotated image.
+
+### 9 - Perturbations
+
+-   Implemented: Black masking and Gaussian blur for each role.
+-   Decision: Use two interventions to examine sensitivity to different types of image alteration.
+
+
+- For each role create separate altered copies of the original image. Black masking removes the original pixel content in that mask; Gaussian blur suppresses local detail while retaining coarse appearance.
+- Preserve pixels outside the selected mask. Do not apply perturbations cumulatively. Exact blur kernel settings should be checked in code before reproducing the experiment.
+- These interventions measure sensitivity to specific alterations, not an exact simulation of physically removing an object.
+
+### 10 - Detection metrics
+
+-   Implemented: Confidence change, bbox IoU against the original detection and survival.
+-   Decision: Define confidence change as original minus perturbed confidence. Survival requires a same-class match above the IoU threshold; unmatched cases are not automatically assigned zero confidence.
+
+
+- Delta confidence = original confidence - matched perturbed confidence. Positive values indicate a drop; negative values indicate an increase.
+- Localization metric = IoU between the original detection bbox and the matched perturbed bbox, not IoU against KINS ground truth.
+- If no eligible same-class match exists, record survival failure and missing numeric metrics. A failure can mean localization/class change or confidence falling below the detector threshold, not necessarily literal disappearance.
+
+### 11 - Single-target experiment
+
+-   Implemented: End-to-end test of three roles and two perturbations on one target.
+-   Decision: Validate the workflow before scaling up.
+
+
+- Workflow: load image and target, find original YOLO match, construct three masks, generate six independent altered images, rerun detector, match the target and compute metrics.
+- Inspect original/altered images and output values before proceeding. This verifies integration rather than general performance.
+
+### 12 - Structured results
+
+-   Implemented: CSV output for experiment results.
+-   Decision: Preserve per-target, role and perturbation records for paired comparisons.
+
+
+- Keep target annotation ID, role, perturbation type, original/perturbed detection information and metric values identifiable in the CSV. These identifiers enable joins across later experiments.
+- Keep missing values distinct from zero. Preserve raw per-target rows rather than only aggregate summaries.
+
+### 13 - Batch experiment
+
+-   Implemented: Run role perturbations across multiple targets.
+-   Decision: Reuse the same workflow and metrics for consistent comparisons.
+
+
+- Reuse a single detector and identical metric definitions across the batch. Record failures explicitly rather than silently dropping them.
+- Each eligible target has six planned interventions (3 roles x 2 perturbations); aggregate only after per-target results are available.
+
+### 14 - Manual validation
+
+-   Implemented: Inspect target matches and reference occluders; exclude unreliable examples.
+-   Decision: Prioritize reliable reference cases for the initial POC.
+
+
+- Review original target detection alignment and whether the reference foreground object actually corresponds to the target's occlusion.
+- Manual screening reduces ambiguous reference labels but makes the resulting sample selected rather than random. Exact exclusion log should be recovered if needed.
+
+### 15 - Validated evaluation set
+
+-   Implemented: Finalize 40 validated targets.
+-   Decision: Reuse the same set across experiments for paired comparisons. This is a selected POC sample, not a representative independent test set.
+
+
+- Freeze the 40-target set for subsequent random masking, synthetic occlusion, D-RISE, depth ordering and automatic role experiments.
+- Six interventions per target produce 240 reference rows. Repeated targets from the same image may be statistically dependent.
+
+### 16 - Aggregate role analysis
+
+-   Implemented: Summarize 240 role/perturbation results.
+-   Decision: Report survival alongside confidence and localization, since unmatched detections have missing numeric metrics.
+-   Result: Target masking mean confidence drop 0.1309, survival 80%; context masking 0.0883, survival 97.5%; occluder masking 0.0026, survival 97.5%.
+
+
+- Reported reference results (confidence means conditional on surviving matches):
+
+| Role | Intervention | Survival | Mean delta confidence | Mean bbox IoU |
+|---|---|---:|---:|---:|
+| Target | Mask | 80% | 0.130902 | 0.819093 |
+| Target | Blur | 85% | 0.031144 | 0.867379 |
+| Occluder | Mask | 97.5% | 0.002586 | 0.872165 |
+| Occluder | Blur | 95% | -0.011540 | 0.917830 |
+| Context | Mask | 97.5% | 0.088250 | 0.802251 |
+| Context | Blur | 100% | -0.018351 | 0.871438 |
+
+- Interpret confidence and survival together. Context masking can substantially affect localization even when the detection survives. Negative mean changes are possible and should not be clipped.
+
+### 17 - Per-target analysis
+
+-   Implemented: Inspect role effects individually.
+-   Decision: Do not infer that every scene follows the aggregate ranking.
+
+
+- Compare role effects within the same target, not just across aggregate groups. Examine cases where context or occluder effects differ from the typical target-dominant pattern.
+- Preserve individual cases for qualitative figures; distinguish a scene-specific explanation from a dataset-wide average.
+
+### 18 - Random masking baseline
+
+-   Implemented: 10 random local masks per target (400 perturbations).
+-   Decision: Compare semantic masking with arbitrary local masking.
+-   Result: Random mean confidence drop 0.0515 and survival 88.75%, versus target masking 0.1309 and 80%.
+-   Limitation: Random masks were not area-matched; this is an exploratory baseline, not a controlled proof of superiority.
+
+
+- Generate ten random local rectangular black masks per target. Reported rectangle width and height fractions were 0.25, implying roughly 6.25% of the sampling-window area before clipping, not 25% area.
+- Random median delta confidence 0.028558; mean bbox IoU 0.870856. Target masking exceeded random masking in 65.625% of reported numeric paired comparisons.
+- Initial randomness was not fixed by a seed. A stronger future comparison should match pixel area and local sampling region, use fixed seeds and handle disappearance separately.
+
+### 19 - Synthetic occlusion
+
+-   Implemented: Increasing black rectangular target coverage at 10%, 30%, 50% and 70%.
+-   Decision: Use controlled coverage levels to test detector degradation, not to simulate realistic occluders exactly.
+-   Result: Survival decreased from 100% to 37.5%; mean confidence drop increased from 0.0276 to 0.2810.
+
+
+- Apply controlled black rectangle coverage to the target bounding region; rerun the detector at each coverage level independently.
+
+| Coverage | Survival | Mean delta confidence | Mean bbox IoU |
+|---|---:|---:|---:|
+| 10% | 100% | 0.027642 | 0.909399 |
+| 30% | 85% | 0.085989 | 0.788917 |
+| 50% | 62.5% | 0.172541 | 0.682662 |
+| 70% | 37.5% | 0.280973 | 0.514114 |
+
+- The monotonic aggregate degradation supports detector sensitivity to increasing coverage, but the percentages describe artificial bbox coverage rather than measured real-world occlusion ratios.
+
+### 20 - D-RISE comparison
+
+-   Implemented: Simplified D-RISE with 500 random masks; similarity uses same-class confidence multiplied by bbox IoU. Aggregate saliency within the target, occluder and context roles and compare role rankings with perturbation rankings.
+-   Decision: D-RISE is a separate comparison baseline, not part of the proposed inference pipeline. Compare saliency-based evidence with intervention-based detector sensitivity, not raw scores as though they were equivalent.
+-   Result: Target ranked first by D-RISE in 37/40 cases; positive rank correlation in 34/40; mean Spearman correlation 0.5; exact ranking agreement in 15/40.
+-   Limitation: The simplified implementation needs verification against the original method for publication-level claims.
+
+
+- For each random mask, rerun YOLO and weight the mask using target similarity (same-class confidence times IoU with the original target detection). Accumulate weighted masks to produce a saliency map.
+- Aggregate the saliency map over the same three reference roles and compare the resulting ordering with role-mask intervention ordering. Exact saliency normalization should be verified in code.
+- D-RISE top role: target 37/40, occluder 3/40, context 0/40. Median Spearman correlation 0.5. These comparisons concern relative ordering, not numerical equality of saliency and confidence drop.
+- D-RISE asks where evidence supporting the detection is concentrated; the proposed method asks how the detection responds to altering a defined physical role. Disagreement does not prove either explanation wrong.
+
+## Completed work (21-23)
+
+### 21 - Monocular depth integration
+
+-   Implemented: Depth Anything V2 Small (`depth-anything/Depth-Anything-V2-Small-hf`), relative depth maps and median depth within visible instance masks.
+-   Decision: Use predicted relative depth as a foreground/background cue rather than metric distance. Larger raw values indicate closer objects in the current model output convention.
+-   Validation: All 40 selected KINS target/occluder pairs had the expected depth ordering.
+-   Important distinction: This validates ordering on known pairs, not automatic occluder selection or general depth accuracy.
+
+
+- Module: `src/depth/depth_estimator.py`; Hugging Face depth-estimation pipeline. Save depth maps for reuse across experiments, e.g. `results/depth_batch/target_<id>_depth.npy`.
+- Align depth map to image dimensions; use median depth inside visible masks rather than sampling bbox centers or hidden pixels.
+- Example target 68: target median 2.9129, occluder median 4.8625. The positive difference supports foreground ordering for this model convention.
+- The 40/40 check uses already-known target/occluder pairs. It does not test whether depth alone can choose the correct object among multiple candidates.
+
+### 22 - Automatic role inference with KINS geometry
+
+-   Implemented: `src/roles/depth_role_inference.py`; infer occluders using candidate visible geometry, target amodal geometry and predicted depth.
+-   Decision: Remove `oco_id` and `ico_id` from inference while retaining KINS geometry to isolate the usefulness of depth. Rank candidates using overlap and positive depth difference (threshold 0.05).
+-   Validation: 38/40 correct (95%), two wrong, no missing predictions.
+-   Downstream experiment: Run 240 role perturbations using inferred roles and compare with original KINS roles.
+-   Result: For the 38 correctly inferred cases, downstream metrics matched exactly. Overall survival agreement was 100%; mean absolute confidence-change difference was 0.002454 across numeric paired rows.
+-   Limitation: Still dependent on KINS masks and boxes; not yet ordinary-image inference.
+
+
+- Candidate geometry: target amodal bbox, candidate visible bbox and visible mask; reject candidates with insufficient spatial overlap or depth advantage <= 0.05. Rank by overlap times depth difference.
+- Wrong selections: target IDs 1873 and 4293. This stage isolates the effect of removing explicit occlusion-order annotations while retaining reliable geometry.
+- Output: `results/batch_results_auto_roles.csv`, 240 rows. Of 240 paired records, 222 had numeric confidence values; median absolute difference was zero. All survival outcomes agreed.
+- Automatic context-mask mean confidence drop 0.091990 vs reference 0.088250; automatic occluder-mask mean -0.000789 vs reference 0.002586. Target metrics remain identical because target geometry is unchanged.
+
+### 23A - Instance segmentation
+
+-   Implemented: `src/detector/yolo_segmenter.py` using `yolo11n-seg.pt`; return predicted masks, boxes, classes and confidence.
+-   Decision: Keep YOLO11n as the detector being explained and use YOLO11n-seg as a separate geometry provider.
+
+
+- Output each instance with `instance_id`, class, confidence, xyxy bbox and binary mask. Resize masks to original image size using nearest-neighbor interpolation in the reported wrapper.
+- Verify Ultralytics mask padding/letterboxing alignment before final evaluation; naive resizing may misalign masks. This is a potential issue, not a confirmed failure.
+
+### 23B - Predicted target association
+
+-   Implemented: `src/detector/segmentation_matcher.py`; match known evaluation target to predicted segmentation instance.
+-   Decision: Same-class bbox IoU matching with minimum 0.30. KINS identifies the evaluation target but does not supply its geometry to role inference after association.
+
+
+- Example target 68 in image 006090 matched instance 0 (car), confidence 0.7907, bbox IoU 0.8912, mask area 6,120 pixels.
+- Standalone deployment would instead start from a user-selected YOLO detection and associate it with a segmentation instance. That integration has not been established by the reported evaluation.
+
+### 23C - Predicted role construction
+
+-   Implemented: `src/roles/predicted_role_inference.py`; use predicted masks, boxes and depth to select foreground occluder and construct context.
+-   Decision: No KINS amodal geometry or occlusion IDs during role inference. Use a local context window (scale 1.5) excluding target and occluder. Initially use visible-box overlap and positive depth advantage.
+
+
+- Initially require candidate overlap relative to the visible target bbox >= 0.01 and candidate median depth advantage > 0.05. Score by overlap times depth difference.
+- Target 68 initially selected a duplicate car prediction rather than the higher-confidence truck prediction of the same physical occluder. This motivated deduplication.
+
+### 23D - Deduplication
+
+-   Implemented: `src/detector/instance_deduplicator.py`; remove duplicate predicted instances.
+-   Decision: Class-independent deduplication when bbox IoU >= 0.80 AND mask IoU >= 0.70; retain higher-confidence instance. Different class labels may represent the same physical object.
+
+
+- Sort candidates by confidence, compare against already-kept instances, and record removed instance and duplicate-of identifiers with both IoUs.
+- Example target 68: 10 predictions reduced to 9; instance 5 (car) removed as duplicate of instance 4 (truck), bbox IoU 0.9023, mask IoU 0.9135.
+- Risk: distinct heavily overlapping objects may be merged. Both thresholds should be tested for sensitivity.
+
+### 23E - Physical occluder validation
+
+-   Implemented: Compare predicted occluder against KINS reference using bbox and mask IoU.
+-   Decision: Count as correct if bbox IoU >= 0.50 OR mask IoU >= 0.50, regardless of class label. This is an operational evaluation criterion, not proof of exact mask agreement.
+
+
+- Example target 68: predicted truck vs KINS van, bbox IoU 0.9852 and mask IoU 0.7857. Physical correspondence is strong despite label disagreement.
+- Report both IoUs as continuous measures alongside the binary correctness label. A missing occluder is a separate outcome.
+
+### 23F - Initial batch validation
+
+-   Implemented: `src/experiments/validate_predicted_roles_batch.py` over 40 targets.
+-   Result: 36 correct, two wrong, two no prediction; 90% overall and 94.74% conditional accuracy.
+-   Decision: Investigate failure mechanisms before modifying inference.
+
+
+- Initial mean target match IoU 0.8385; mean occluder bbox IoU 0.8911, median 0.9330; mean mask IoU 0.7415, median 0.7847.
+- Initial failure IDs: 1873, 4042, 5605, 7543. Save validation rows for targeted diagnostics rather than changing the heuristic blindly.
+
+### 23G - Failure analysis
+
+-   Implemented: `src/experiments/analyze_predicted_role_failures.py`; inspect candidate geometry, depth, KINS IoU and ranking diagnostics.
+-   Findings: 1873 had poor segmentation/localization; 4042 had weak target association and inconsistent depth; 5605 and 7543 had plausible true occluders excluded by strict spatial overlap.
+-   Decision: Improve geometry rather than relax depth ordering or impose a same-class occluder constraint.
+
+
+- 1873: selected candidate bbox IoU 0.4200 and mask IoU 0.0308 against reference; likely poor localization/segmentation.
+- 4042: target match IoU 0.3558; best reference-like candidate had negative depth advantage and poor reference overlap. Cannot isolate a pure depth failure.
+- 5605: plausible true candidate bbox IoU 0.7056, mask IoU 0.5107, depth advantage 4.8316, but zero direct target-box overlap.
+- 7543: plausible true candidate bbox IoU 0.7127, mask IoU 0.6192, depth advantage 2.4301, also zero direct overlap.
+- Save diagnostic candidate records and inspect rejected as well as accepted candidates.
+
+### 23H - Expanded candidate region
+
+-   Implemented: Expand target bbox for candidate selection (scale 1.35 in the initial refinement).
+-   Decision: Visible target and occluder boxes need not overlap directly. Expansion alone did not resolve all failures.
+
+
+- Expansion allows spatial adjacency around a partially visible target without requiring amodal prediction. Candidate overlap is measured relative to the expanded box.
+- Include candidate confidence in ranking. The initial expansion experiment did not fix the four failure cases, motivating explicit distance-aware geometry.
+
+### 23I - Distance-aware geometry and ranking
+
+-   Implemented: Normalized bbox gap and proximity-aware ranking; accept candidates with sufficient expanded overlap OR sufficiently small normalized gap, while retaining positive depth advantage.
+-   Decision: Rank using proximity x depth advantage x confidence. Allow occluders of any class.
+-   Refinement: Gap threshold 0.35 initially excluded the true candidate for 5605 (gap 0.3561); changed to 0.36 and froze the rule after batch validation.
+-   Important limitation: This threshold was tuned on the same 40 targets, so final accuracy is exploratory rather than held-out performance.
+
+
+- Candidate diagnostics include normalized gap, expanded overlap, proximity score, candidate depth, depth difference, confidence, geometry-valid flag and final score.
+- At gap threshold 0.35, target 7543 was fixed but 5605 still selected a person. At 0.36, the true candidate for 5605 became eligible and scored 2.5809; 7543 remained fixed.
+- This diagnostic-driven threshold refinement is sometimes referred to as 23J. Exact normalized-gap and proximity formulas should be recovered from code rather than reconstructed from memory.
+
+### 23 - Final validation
+
+-   Result: 37/40 correct (92.5%), two wrong, one no prediction, zero target match failures; 37/39 correct among predictions (94.87%).
+-   Geometry: Mean target match IoU 0.8408; median occluder bbox IoU 0.9317; median mask IoU 0.7836.
+-   Fixed: 5605 and 7543. Remaining failures: 1873, 4042 and new regression 3501.
+-   Decision: Stop tuning on these 40 examples. The wider candidate rule improved net accuracy but introduced a trade-off.
+-   Status: Predicted role inference validated; downstream fully predicted perturbation experiment still pending.
+
+
+- Final outcome table: correct 37, wrong 2, no prediction 1, target match failure 0. Overall denominator 40; conditional denominator 39.
+- The two original geometry failures were corrected, but target 3501 became a new wrong selection. Net improvement was one correct case over the initial 36/40.
+- The reported final batch is a validation of physical occluder selection, not yet a validation of downstream explanation agreement.
+
+## Planned work (24-30)
+
+### 24 - Fully predicted perturbation explanation
+
+-   Implement: Use YOLO11n-seg masks/boxes, deduplication, Depth Anything V2 and frozen distance-aware role inference. Apply mask and blur to each role, rerun YOLO11n and record confidence change, bbox IoU and survival.
+-   Planned output: `results/batch_results_predicted_roles.csv`, up to 240 role/perturbation records (40 x 3 x 2).
+-   Proposed decision: Keep the original detector, matching rules and perturbation settings consistent. Explicitly mark missing occluder predictions as unavailable rather than treating an empty-mask no-op as evidence of zero influence.
+-   Goal: Validate the full predicted explanation workflow, not just occluder selection.
+
+
+- Planned sequence: load each validated image; get original detector target; predict segmentation instances; deduplicate; associate target; load or compute aligned depth; infer occluder and context; generate six interventions; rerun detector and compute metrics.
+- Suggested output fields: target ID, role, intervention, inference status, mask area, original confidence, perturbed confidence, delta confidence, bbox IoU, survival, missing reason. Keep 240 planned slots if practical, with unavailable slots explicitly flagged.
+- If no occluder is predicted, target and context may still be evaluated if their definitions are valid; document that context exclusion differs. Do not interpret missing occluder intervention as survival success or zero effect.
+- Acceptance checks: mask shapes match image, roles are constructed consistently, original image is unchanged, perturbations are independent, rows are unique, failures are accounted for, and a few successful and failed scenes are visually inspected.
+
+### 25 - Predicted vs KINS explanation comparison
+
+-   Implement: Pair results by target ID, role and perturbation. Measure absolute confidence and IoU differences, survival agreement and role ranking agreement.
+-   Proposed decision: Report valid paired counts and missing cases; separate correct, wrong and missing occluder predictions. Predicted masks and context may differ even when the correct physical occluder is selected.
+-   Goal: Determine how predicted geometry changes downstream explanations.
+
+
+- Join on target annotation ID + role + perturbation. For numeric pairs compute absolute difference in delta confidence and absolute difference in bbox IoU; summarize mean, median and valid count. Compare survival only when both interventions were actually evaluated.
+- Compare within-target role rankings separately for mask and blur, using a declared tie/missing-value rule. Consider Spearman and exact-order agreement where all three roles are comparable.
+- Stratify by correct (37), wrong (2) and missing (1) occluder selection from the reported validation, subject to any pipeline changes. Inspect mask area and mask IoU as possible explanations for downstream differences.
+- Compare both KINS reference and intermediate depth-with-KINS-geometry results to identify the effect of replacing geometry.
+
+### 26 - Final aggregate analysis
+
+-   Implement: Summarize predicted-role metrics and compare the main conclusions with earlier KINS-role experiments.
+-   Proposed decision: Check whether target, context and occluder patterns persist; report disagreements rather than assume equivalence. Keep mask and blur results separate.
+-   Goal: Establish whether the fully predicted method supports the same findings on this sample.
+
+
+- Produce a six-row aggregate table analogous to 16 with sample counts, survival, mean/median delta confidence and bbox IoU. Report valid denominators per metric.
+- Compare target/context/occluder patterns and individual exceptions. Correct occluder identity does not guarantee identical perturbation effects because predicted masks and context windows differ.
+- A useful outcome is quantified agreement or disagreement; no predetermined numerical acceptance threshold has been established.
+
+### 27 - Sensitivity and robustness
+
+-   Planned checks: Target matching IoU, normalized gap, dedup thresholds and physical-occluder correctness thresholds. If feasible, use a held-out image-level sample, including non-occluded cases, and an area-matched seeded random baseline.
+-   Proposed decision: Separate tuning from evaluation; report sensitivity rather than choose thresholds solely to maximize the existing 40-case result. Verify mask alignment with original image coordinates and check D-RISE implementation details.
+-   Goal: Assess stability and generalization. Scope depends on time and available data.
+
+
+- Proposed priority: verify mask alignment first; freeze configuration; evaluate a separate image-level holdout if feasible; then run limited threshold sensitivity.
+- Test how candidate gap, depth threshold, target matching and deduplication affect correct/wrong/missing outcomes and downstream metrics. Vary one setting at a time or document a small grid.
+- Consider an area-matched random baseline, fixed seeds, non-occluded targets and additional classes. These are proposed extensions, not completed work.
+- Avoid selecting the best holdout result after repeated tuning. If time prevents independent evaluation, state that limitation explicitly.
+
+### 28 - Final figures and tables
+
+-   Prepare: Pipeline diagram, role masks, depth maps, perturbation examples, role metrics, synthetic occlusion curves, D-RISE ranking comparison and predicted-vs-KINS results.
+-   Proposed decision: Include successful and failed examples, denominators and missing-result handling. Clearly distinguish completed results from planned outputs.
+
+
+- Suggested figure sequence: reference vs predicted pipeline; example role overlays and relative depth; six perturbation examples; aggregate role effects; synthetic coverage curves; D-RISE saliency/ranking; predicted vs reference paired differences; failure examples.
+- Suggested tables: dataset/sample selection, model and threshold configuration, role inference accuracy, six intervention metrics, paired agreement and robustness.
+- Use consistent role colors, units, legends and denominators. Mark missing observations and avoid charts that imply unmatched confidence values were zero.
+
+### 29 - Final interpretation
+
+-   Planned: Interpret the results against the research questions and discuss failure mechanisms and limitations.
+-   Proposed decision: Frame the contribution as semantic role-aware, depth-informed black-box explanation. Do not claim causal proof, universal occluder importance or superiority over D-RISE based only on ranking disagreement.
+
+
+- Address three questions: do physical roles have different intervention effects; does increasing occlusion degrade detection; can predicted depth and geometry recover useful role explanations without reference geometry?
+- Explain D-RISE as a complementary baseline, not a component of the proposed pipeline. Discuss saliency vs intervention sensitivity without equating their scores.
+- Separate evidence already observed from conclusions contingent on 24-26. Discuss selected sample, threshold tuning, relative depth ambiguity, segmentation error and perturbation artifacts.
+
+### 30 - Thesis/report integration
+
+-   Planned: Document methodology, experimental setup, results, discussion, limitations, future work and conclusion. Preserve reproducible configurations and experiment outputs.
+-   Proposed decision: Distinguish the annotation-assisted experiments from fully predicted inference. Ordinary-image target selection from detector outputs remains an integration task if a standalone demo is required.
+
+
+- Methodology: formalize role definitions, depth convention, candidate eligibility/ranking, perturbation functions and target matching. Include pseudocode and frozen parameters verified from repository.
+- Experiments: document reference, random, synthetic, D-RISE, depth-only ordering, annotation-assisted automatic roles and fully predicted roles. Preserve CSVs and model versions.
+- Optional standalone demo: ordinary image -> YOLO detection selection -> segmentation association -> depth/role inference -> perturbation results and role overlays. This is a proposed integration task, not a completed feature.
+- Final deliverables: reproducible repository, configuration/dependency record, figures, tables, thesis and limitations. Do not describe planned outputs as completed.
+
+## Main findings so far
+
+-   Target perturbation generally has the strongest effect; context can also materially influence detection. Occluder effects are weaker and scene-dependent on average.
+-   Increasing synthetic coverage degrades confidence, localization and survival on the selected sample.
+-   Semantic target masking has a stronger average effect than the current non-area-matched random baseline.
+-   D-RISE and role perturbation show partial ranking agreement and provide complementary explanation perspectives.
+-   Predicted depth recovers the expected order for 40/40 selected known pairs; automatic selection with KINS geometry reaches 95%.
+-   Fully predicted role inference reaches 92.5% on the same selected 40 targets after exploratory refinement. Fully predicted downstream explanation agreement is not yet established.
+
+## Important methodological changes
+
+-   KINS-defined roles -\> predicted depth with KINS geometry -\> predicted masks, boxes and depth.
+-   Explicit occlusion IDs -\> relative depth ordering.
+-   Strict visible-box overlap -\> expanded neighborhood and normalized spatial gap.
+-   Geometry/depth ranking -\> proximity, depth advantage and confidence ranking.
+-   Class-independent deduplication and physical-object evaluation instead of requiring identical occluder labels.
+-   Separate saliency comparison (D-RISE) from the proposed intervention pipeline.
+-   Freeze inference after exploratory refinement; avoid further tuning on the same sample.
+
+## Key limitations to retain
+
+-   Selected 40-target sample, potentially repeated images; no independent generalization estimate yet.
+-   KINS still identifies evaluation targets and provides reference occluders; standalone detector-selected target integration remains unverified.
+-   Perturbations can introduce out-of-distribution artifacts and differ in area; confidence means exclude unmatched cases where numeric confidence is unavailable.
+-   Synthetic occlusion is rectangular and not realistic; relative depth and geometry are heuristic cues, not proof of occlusion.
+-   Deduplication may merge distinct objects; the OR-based IoU correctness criterion may accept imperfect masks.
+-   The current POC measures detector sensitivity, not causal attribution or explanation correctness in an absolute sense.
