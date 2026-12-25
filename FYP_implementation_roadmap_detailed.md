@@ -2,7 +2,7 @@
 
 Project: Depth-Consistent and Occlusion-Aware Explanation of 2D Object Detectors (DORP-XAI).
 
-Status: 1-23 completed according to the reported experiments; 24-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
+Status: 1-24 completed according to the reported experiments; 25-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
 
 ## Research objective and experimental logic
 
@@ -367,6 +367,22 @@ The POC investigates whether physical scene roles and relative depth can provide
 ## Planned work (24-30)
 
 ### 24 - Fully predicted perturbation explanation
+
+-   Completed (macOS): `src/experiments/run_batch_predicted_roles.py` -> `results/batch_results_predicted_roles.csv`, 240 rows; 238 evaluated, 2 occluder slots unavailable (no occluder prediction, target 4042). Roles match the 23R validation run (asserted per target).
+-   Result (means conditional on survival):
+
+| Role | Intervention | Evaluated | Survival | Mean delta confidence | Median delta confidence | Mean bbox IoU |
+|---|---|---:|---:|---:|---:|---:|
+| Target | Mask | 40 | 77.5% | 0.183008 | 0.191974 | 0.830616 |
+| Target | Blur | 40 | 92.5% | 0.031189 | 0.029030 | 0.871753 |
+| Occluder | Mask | 39 | 94.87% | 0.017182 | 0.012347 | 0.837248 |
+| Occluder | Blur | 39 | 94.87% | -0.006828 | -0.000591 | 0.896498 |
+| Context | Mask | 40 | 97.5% | 0.091782 | 0.100342 | 0.768659 |
+| Context | Blur | 40 | 95% | 0.007633 | 0.014375 | 0.852094 |
+
+-   Note for 25: the 16 KINS-role results were produced on the original machine. YOLO11n original confidences on macOS differ by at most 0.0085 (mean 0.0020) per target, so a same-machine comparison may require rerunning the KINS-role batch on macOS.
+
+The original plan follows.
 
 -   Implement: Use YOLO11n-seg masks/boxes, deduplication, Depth Anything V2 and frozen distance-aware role inference. Apply mask and blur to each role, rerun YOLO11n and record confidence change, bbox IoU and survival.
 -   Planned output: `results/batch_results_predicted_roles.csv`, up to 240 role/perturbation records (40 x 3 x 2).
