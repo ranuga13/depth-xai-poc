@@ -214,6 +214,116 @@
   - **0.9317**
 - Median predicted occluder mask IoU:
   - **0.7836**
+- These figures are from the original (Windows/NVIDIA) machine. See 23R for the Mac result.
+
+---
+
+## Moving to the Mac
+
+### Environment Setup
+
+- Cloned the repo to the Mac and created a `.venv` (Python 3.14).
+- `requirements.txt` was UTF-16 (PowerShell `pip freeze`); converted it to plain UTF-8.
+- Added the two missing packages the code imports:
+  - `scipy`
+  - `transformers`
+- Dataset goes in `data/` at the repo root (ignored by git).
+- Model weights (`yolo11n.pt`, `yolo11n-seg.pt`) and Depth Anything V2 download on first run.
+- Depth maps are rebuilt with `python -m src.experiments.validate_depth_occluders_batch` (saved in `results/depth_batch/`, ignored by git).
+
+### 23R - Re-baseline on the Mac
+
+- Rerunning step 23 on the Mac gave a different result from the original machine:
+  - **35 / 40 correct** (was 37 / 40)
+  - 4 wrong, 1 no prediction
+  - **87.5% overall accuracy**
+  - **89.74% when a prediction exists**
+- Two targets flipped from correct to wrong:
+  - 3312
+  - 5605 (the borderline case: gap 0.3561 vs threshold 0.36)
+- The result is stable: two Mac runs were identical.
+- Cause: the models run on the NVIDIA GPU on the original machine and on the CPU on the Mac.
+  - Floating-point results differ slightly between devices.
+  - Depth maps matched to within 0.01%, with no change in depth order.
+  - YOLO11n-seg confidences differed by up to ~2%, enough to flip borderline threshold decisions.
+- Decision: **re-baseline everything on the Mac** and run all new steps there.
+- Also reran steps 13, 16 and 22 on the Mac:
+  - same 40 targets and same occluders
+  - 3 / 240 survival outcomes flipped in each batch
+  - mean confidence-change difference 0.003
+- Committed result CSVs now hold the Mac values.
+
+### 23S - Segmentation Mask Alignment Fix
+
+- Found a bug in `YOLOSegmenter` (flagged as a possible issue in 23A):
+  - YOLO returns masks at model resolution (224 x 640), including letterbox padding.
+  - The code stretched that whole mask to the image size (375 x 1242), so every predicted mask was shifted and distorted.
+- Fix: request masks in original image coordinates with `retina_masks=True` and remove the resize.
+- Effect on target masks (all 40 targets):
+  - mean IoU with the KINS visible mask **0.702 -> 0.768**
+  - improved for 36 / 40 targets
+- Step 23 rerun after the fix:
+  - **same occluder choices and outcome (35 / 40)**
+  - median occluder mask IoU **0.785 -> 0.921**
+- This is a coordinate bug fix, not threshold tuning. The frozen rule is unchanged.
+
+---
+
+## 24 - Fully Predicted Role Perturbation
+
+- New script: `src/experiments/run_batch_predicted_roles.py`
+- Output: `results/batch_results_predicted_roles.csv`
+- Roles come entirely from predictions:
+  - YOLO11n-seg masks (deduplicated)
+  - Depth Anything V2 depth
+  - frozen distance-aware occluder rule
+- The explained detector (YOLO11n), target matching and mask/blur perturbations are unchanged.
+- All 240 slots (40 targets x 3 roles x 2 perturbations) are kept:
+  - 238 evaluated
+  - 2 marked **unavailable** (target 4042 has no predicted occluder), not counted as zero effect
+- Built-in checks: roles match the step 23 run, masks have the right shape, the original image is never modified, no missing or duplicate slots.
+- Results with aligned masks (Mac), with the Mac KINS-role reference in brackets:
+
+| Role | Perturbation | Survival | Mean confidence drop |
+|---|---|---:|---:|
+| Target | Mask | **65%** (80%) | **0.227** (0.131) |
+| Target | Blur | 87.5% (85%) | 0.054 (0.032) |
+| Occluder | Mask | 94.9% (97.5%) | -0.002 (0.004) |
+| Occluder | Blur | 97.4% (92.5%) | -0.024 (-0.019) |
+| Context | Mask | 95% (92.5%) | 0.043 (0.078) |
+| Context | Blur | 97.5% (100%) | -0.032 (-0.018) |
+
+- Same overall pattern as the KINS roles: **target > context > occluder**.
+- Target masking has a stronger effect with predicted masks; context masking a weaker one.
+- Before the alignment fix the target effect was weaker (0.183) and the context effect stronger (0.092), because the shifted target mask covered part of the context.
+
+---
+
+## 25 - Predicted vs KINS Explanation Comparison
+
+- New script: `src/experiments/compare_predicted_vs_kins_roles.py`
+- Output: `results/predicted_vs_kins_comparison/`
+- Pairs each step 24 slot with the same target / role / perturbation in:
+  - step 16 (KINS roles)
+  - step 22 (depth + KINS geometry)
+- Survival is compared only where both sides were evaluated; numeric differences only where both survived.
+- Results are split by occluder outcome (correct / wrong / no prediction).
+- Results vs KINS roles (aligned masks):
+  - survival agreement **92.0%**
+  - mean absolute confidence-change difference **0.065** (median 0.032)
+  - mean absolute bbox IoU difference 0.059
+- Results vs step 22 are almost the same, so the difference comes from **replacing KINS geometry with predicted masks**, not from depth-based occluder choice (22 vs 16 differed by only 0.0025).
+- Target masking agrees least on survival (80%), because predicted target masks make the target disappear more often.
+- Context differs most when the occluder is wrong (0.182 vs 0.061 when correct), since the wrong object is excluded from the context.
+- Role ranking agreement (rank roles by confidence drop; only targets where all three roles survive in both):
+
+| Perturbation | Comparable targets | Same top role | Same full order | Mean Spearman |
+|---|---:|---:|---:|---:|
+| Blur | 32 | **81%** | 62.5% | 0.70 |
+| Mask | 24 | 62.5% | 33% | 0.48 |
+
+- Chance levels: 33% (top role) and 17% (full order).
+- Mask leaves 16 targets out, mostly where target masking made the detection disappear, so the mask ranking excludes the strongest-effect cases.
 
 ---
 
@@ -235,7 +345,10 @@
 - Monocular depth is useful for recovering foreground/background order.
 - Depth ordering matched all 40 selected validated target/occluder pairs.
 - 22 automatic depth-based role inference achieved **95% accuracy**.
-- 23 fully predicted role inference achieved **92.5% overall accuracy** and **94.87% accuracy when a prediction exists**.
+- 23 fully predicted role inference achieved **92.5% overall accuracy** and **94.87% accuracy when a prediction exists** on the original machine; **87.5% / 89.74%** on the Mac (23R).
+- Borderline threshold decisions are sensitive to the hardware the models run on (23R).
+- Fully predicted roles (24) keep the same **target > context > occluder** pattern as KINS roles.
+- Predicted and KINS role explanations agree on survival in 92% of slots and usually agree on the most influential role under blur (81%), less so under mask (62.5%).
 - The fully predicted method shows that ground-truth occlusion annotations are not required for role inference.
 
 ---
@@ -259,3 +372,8 @@
 - Froze the normalized-gap threshold at `0.36` after failure analysis to avoid continuous overfitting.
 - Kept KINS only as an evaluation reference in 23.
 - In a final real-image system, the target can be selected directly from detector predictions instead of KINS.
+- Moved all experiments to the Mac and re-baselined steps 13, 16, 22 and 23 there.
+- Fixed segmentation mask alignment by using `retina_masks=True` instead of resizing the letterboxed mask.
+- Missing role predictions are recorded as **unavailable**, never as zero effect or survival.
+- Role-ranking comparisons use a declared rule: rank by confidence drop, compare only when all three roles survive in both sources.
+- Each roadmap step now goes on its own git branch.
