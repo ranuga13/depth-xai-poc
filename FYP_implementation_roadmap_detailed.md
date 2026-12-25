@@ -2,7 +2,7 @@
 
 Project: Depth-Consistent and Occlusion-Aware Explanation of 2D Object Detectors (DORP-XAI).
 
-Status: 1-24 completed according to the reported experiments; 25-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
+Status: 1-25 completed according to the reported experiments; 26-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
 
 ## Research objective and experimental logic
 
@@ -408,6 +408,14 @@ The original plan follows.
 - Acceptance checks: mask shapes match image, roles are constructed consistently, original image is unchanged, perturbations are independent, rows are unique, failures are accounted for, and a few successful and failed scenes are visually inspected.
 
 ### 25 - Predicted vs KINS explanation comparison
+
+-   Completed (macOS): `src/experiments/compare_predicted_vs_kins_roles.py` -> `results/predicted_vs_kins_comparison/`. Compared step 24 against KINS roles (16) and depth-with-KINS-geometry roles (22), both rerun on macOS. 238 evaluated slots paired; 2 unavailable (4042 occluder).
+-   Result vs KINS: survival agreement 92.0%; 209 numeric pairs, mean absolute delta-confidence difference 0.0752 (median 0.0433); mean absolute bbox IoU difference 0.0708. Results vs 22 are almost the same (0.0737 / 0.0401), so the gap comes from replacing KINS geometry, not from depth-based occluder choice (22 vs 16 was 0.0025).
+-   Target mask has the lowest survival agreement (82.5%). Differences are similar for targets with a correct occluder (35) and the wrong ones (4), so the target and context masks, not occluder identity, drive most of the disagreement.
+-   Role ranking (declared rule: rank by delta confidence, comparable only if all three roles survive in both sources): blur 32 comparable, top-role agreement 59.4%, exact order 40.6%, mean Spearman 0.53; mask 27 comparable, 55.6%, 37.0%, 0.43. Chance levels are 33% (top role) and 17% (exact order). Non-survival excludes 8 (blur) and 13 (mask) target/perturbation pairs, which removes many of the strongest-effect cases.
+-   Mask alignment check (from 23A and 27): `YOLOSegmenter` resizes the letterboxed mask (224x640, padding included) directly to the image size. On 10 sampled targets, mean IoU with the KINS visible mask is 0.776 this way, against 0.845 using Ultralytics' correctly scaled polygons (`masks.xy`). This is a confirmed misalignment affecting 23-25 results; the fix and rerun are pending a decision.
+
+The original plan follows.
 
 -   Implement: Pair results by target ID, role and perturbation. Measure absolute confidence and IoU differences, survival agreement and role ranking agreement.
 -   Proposed decision: Report valid paired counts and missing cases; separate correct, wrong and missing occluder predictions. Predicted masks and context may differ even when the correct physical occluder is selected.
