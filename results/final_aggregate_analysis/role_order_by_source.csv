@@ -1,0 +1,7 @@
+source,perturbation_type,role_order_by_mean_drop
+auto,blur,target>context>occluder
+auto,mask,target>context>occluder
+kins,blur,target>context>occluder
+kins,mask,target>context>occluder
+predicted,blur,target>occluder>context
+predicted,mask,target>context>occluder

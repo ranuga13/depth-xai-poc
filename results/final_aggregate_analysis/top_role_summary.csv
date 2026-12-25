@@ -1,0 +1,7 @@
+source,perturbation_type,target,context,occluder,tie
+auto,blur,23,7,8,2
+auto,mask,23,11,5,1
+kins,blur,23,6,9,2
+kins,mask,23,11,5,1
+predicted,blur,24,8,6,2
+predicted,mask,33,2,2,3

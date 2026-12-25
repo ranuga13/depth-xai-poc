@@ -2,7 +2,7 @@
 
 Project: Depth-Consistent and Occlusion-Aware Explanation of 2D Object Detectors (DORP-XAI).
 
-Status: 1-25 completed according to the reported experiments; 26-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
+Status: 1-26 completed according to the reported experiments; 27-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
 
 ## Research objective and experimental logic
 
@@ -451,6 +451,23 @@ The original plan follows.
 - Compare both KINS reference and intermediate depth-with-KINS-geometry results to identify the effect of replacing geometry.
 
 ### 26 - Final aggregate analysis
+
+-   Completed (macOS, aligned masks): `src/experiments/analyze_final_aggregate.py` -> `results/final_aggregate_analysis/`. Compares KINS roles (16), depth with KINS geometry (22) and fully predicted roles (24). Survival is over evaluated slots; confidence and IoU over surviving slots (denominators in `aggregate_by_source.csv`).
+-   Aggregate, mask:
+
+| Role | KINS survival | Predicted survival | KINS mean delta | Predicted mean delta |
+|---|---:|---:|---:|---:|
+| Target | 32/40 (80%) | 26/40 (65%) | 0.1311 | 0.2272 |
+| Context | 37/40 (92.5%) | 38/40 (95%) | 0.0780 | 0.0434 |
+| Occluder | 39/40 (97.5%) | 37/39 (94.9%) | 0.0036 | -0.0016 |
+
+-   Aggregate, blur: target remains strongest (KINS 0.0319, predicted 0.0542). Occluder and context means are both negative in every source (blur tends to raise confidence slightly), and their order flips for predicted roles (-0.0236 vs -0.0323); a difference between two small negative means is not treated as a change in pattern.
+-   Pattern: by mean drop, target > context > occluder persists for mask in all three sources. KINS and 22 are almost identical, so depth-based occluder choice does not change the findings.
+-   Per target (declared rule: lost detection = strongest effect; several lost = tie), mask: target is top role in 23/40 (KINS) vs 33/40 (predicted); context 11 vs 2; occluder 5 vs 2. Blur: target 23 vs 24; context 6 vs 8; occluder 9 vs 6. Predicted top role matches KINS in 27/40 (mask) and 31/40 (blur) targets.
+-   Disagreement: with predicted roles the mask explanation concentrates on the target and largely loses the context-dominant cases. Mask areas explain this: predicted context is about 75% of the KINS context area (median ratio 0.761), because the context window is built from the predicted visible box rather than the KINS amodal box; predicted target masks are similar at the median (1.05) but larger on average (1.46).
+-   Conclusion on this sample: the fully predicted method supports the main finding that the target dominates and the occluder has little effect on average. It does not reproduce the strength of context effects or the per-target context-dominant cases. This is a consequence of the context definition, not only of prediction error.
+
+The original plan follows.
 
 -   Implement: Summarize predicted-role metrics and compare the main conclusions with earlier KINS-role experiments.
 -   Proposed decision: Check whether target, context and occluder patterns persist; report disagreements rather than assume equivalence. Keep mask and blur results separate.

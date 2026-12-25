@@ -327,6 +327,40 @@
 
 ---
 
+## 26 - Final Aggregate Analysis
+
+- New script: `src/experiments/analyze_final_aggregate.py`
+- Output: `results/final_aggregate_analysis/`
+- Puts three role sources side by side, mask and blur kept separate:
+  - KINS roles (16)
+  - depth + KINS geometry (22)
+  - fully predicted roles (24)
+- Mask results:
+
+| Role | KINS survival | Predicted survival | KINS mean drop | Predicted mean drop |
+|---|---:|---:|---:|---:|
+| Target | 80% | **65%** | 0.131 | **0.227** |
+| Context | 92.5% | 95% | 0.078 | **0.043** |
+| Occluder | 97.5% | 94.9% | 0.004 | -0.002 |
+
+- **target > context > occluder** holds for mask in all three sources.
+- Blur: target is still strongest; occluder and context are both slightly negative (blur raises confidence a little), so their order is not meaningful.
+- KINS and depth + KINS geometry (22) give almost identical results.
+- Per target (a lost detection counts as the strongest effect), mask:
+  - target is the top role in **23 / 40** (KINS) vs **33 / 40** (predicted)
+  - context is the top role in **11 / 40** vs **2 / 40**
+  - predicted top role matches KINS in 27 / 40 targets (mask) and 31 / 40 (blur)
+- Why the context effect shrinks:
+  - predicted context regions are only **~75% the size** of KINS context regions
+  - the context window is built from the predicted *visible* target box, while KINS uses the larger *amodal* box
+  - predicted target masks are about the same size at the median, larger on average
+- Conclusion:
+  - The fully predicted method **supports the main finding**: the target dominates and the occluder has little effect on average.
+  - It **does not reproduce the strength of context effects** or the targets where context was most influential.
+  - This comes from how context is defined, not only from prediction error.
+
+---
+
 # Main Findings So Far
 
 - The **target region is usually the strongest contributor** to detector confidence.
@@ -348,6 +382,7 @@
 - 23 fully predicted role inference achieved **92.5% overall accuracy** and **94.87% accuracy when a prediction exists** on the original machine; **87.5% / 89.74%** on the Mac (23R).
 - Borderline threshold decisions are sensitive to the hardware the models run on (23R).
 - Fully predicted roles (24) keep the same **target > context > occluder** pattern as KINS roles.
+- With predicted roles, mask explanations concentrate on the target and lose most context-dominant cases, because the predicted context region is smaller (26).
 - Predicted and KINS role explanations agree on survival in 92% of slots and usually agree on the most influential role under blur (81%), less so under mask (62.5%).
 - The fully predicted method shows that ground-truth occlusion annotations are not required for role inference.
 
