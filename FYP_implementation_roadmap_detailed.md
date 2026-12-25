@@ -434,6 +434,9 @@ The original plan follows.
 -   Role ranking (declared rule: rank by delta confidence, comparable only if all three roles survive in both sources): blur 32 comparable, top-role agreement 59.4%, exact order 40.6%, mean Spearman 0.53; mask 27 comparable, 55.6%, 37.0%, 0.43. Chance levels are 33% (top role) and 17% (exact order). Non-survival excludes 8 (blur) and 13 (mask) target/perturbation pairs, which removes many of the strongest-effect cases.
 -   Mask alignment check (from 23A and 27): `YOLOSegmenter` resizes the letterboxed mask (224x640, padding included) directly to the image size. On 10 sampled targets, mean IoU with the KINS visible mask is 0.776 this way, against 0.845 using Ultralytics' correctly scaled polygons (`masks.xy`). This is a confirmed misalignment affecting 23-25 results; the fix and rerun are pending a decision.
 -   Superseded: the mask alignment fix (23S) changes the step 23-25 results above; see 23S and the reruns of 24 and 25.
+-   Rerun after the 23S fix (supersedes the figures above): vs KINS, survival agreement 92.0%; 206 numeric pairs, mean absolute delta-confidence difference 0.0655 (median 0.0323); mean absolute bbox IoU difference 0.0590. Vs 22: 0.0646 / 0.0314.
+-   Target mask still agrees least on survival (80%), because predicted masks make the target disappear more often (65% vs 80% survival). Context differs most when the occluder is wrong (mean 0.182 vs 0.061 for correct), as expected, since the wrong occluder is excluded from context instead of the true one.
+-   Role ranking vs KINS: blur 32 comparable, top-role agreement 81.3%, exact order 62.5%, mean Spearman 0.70 (median 1.0); mask 24 comparable, 62.5%, 33.3%, 0.48. Mask leaves 16 non-comparable pairs, mostly target-mask disappearances, so the mask ranking figures exclude the strongest-effect cases.
 
 The original plan follows.
 
