@@ -358,6 +358,12 @@ The POC investigates whether physical scene roles and relative depth can provide
 - The two original geometry failures were corrected, but target 3501 became a new wrong selection. Net improvement was one correct case over the initial 36/40.
 - The reported final batch is a validation of physical occluder selection, not yet a validation of downstream explanation agreement.
 
+### 23R - Re-baseline on macOS
+
+-   Result: Rerunning the frozen 23 pipeline on macOS (Apple Silicon, CPU inference, same pinned package versions) gives 35/40 correct, 4 wrong, 1 no prediction (87.5%; 89.74% when a prediction exists). Two consecutive runs were identical.
+-   Cause: Depth maps reproduce the original values; YOLO11n-seg outputs differ slightly from the original machine (confidence up to ~2%, instance count in 4/40 images). Targets 3312 and 5605 flip from correct to wrong; 5605 was the borderline gap case (0.3561 vs 0.36).
+-   Decision: Steps 24 onward run on macOS against this baseline; `results/predicted_role_validation/predicted_role_validation.csv` now holds the macOS result. The 37/40 figure is the original-machine result. Report the drift as hardware sensitivity in 27.
+
 ## Planned work (24-30)
 
 ### 24 - Fully predicted perturbation explanation
