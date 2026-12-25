@@ -173,6 +173,17 @@ The POC investigates whether physical scene roles and relative depth can provide
 
 - Interpret confidence and survival together. Context masking can substantially affect localization even when the detection survives. Negative mean changes are possible and should not be clipped.
 
+- macOS re-baseline (with 23R): `run_batch`, `filter_validated_results` and `analyze_batch` were rerun on macOS. Same 40 targets and same reference occluders; 3/240 survival outcomes flipped; mean absolute delta-confidence difference 0.0029 (max 0.0224). The committed CSVs now hold the macOS values:
+
+| Role | Intervention | Survival | Mean delta confidence | Mean bbox IoU |
+|---|---|---:|---:|---:|
+| Target | Mask | 80% | 0.131140 | 0.819629 |
+| Target | Blur | 85% | 0.031926 | 0.868603 |
+| Occluder | Mask | 97.5% | 0.003618 | 0.872787 |
+| Occluder | Blur | 92.5% | -0.018855 | 0.937174 |
+| Context | Mask | 92.5% | 0.077997 | 0.816288 |
+| Context | Blur | 100% | -0.017604 | 0.870410 |
+
 ### 17 - Per-target analysis
 
 -   Implemented: Inspect role effects individually.
@@ -254,6 +265,7 @@ The POC investigates whether physical scene roles and relative depth can provide
 - Wrong selections: target IDs 1873 and 4293. This stage isolates the effect of removing explicit occlusion-order annotations while retaining reliable geometry.
 - Output: `results/batch_results_auto_roles.csv`, 240 rows. Of 240 paired records, 222 had numeric confidence values; median absolute difference was zero. All survival outcomes agreed.
 - Automatic context-mask mean confidence drop 0.091990 vs reference 0.088250; automatic occluder-mask mean -0.000789 vs reference 0.002586. Target metrics remain identical because target geometry is unchanged.
+- macOS re-baseline: `run_batch_auto_roles` rerun on macOS; same inferred occluders (38/40), 3/240 survival outcomes flipped versus the original-machine CSV.
 
 ### 23A - Instance segmentation
 
@@ -361,7 +373,7 @@ The POC investigates whether physical scene roles and relative depth can provide
 ### 23R - Re-baseline on macOS
 
 -   Result: Rerunning the frozen 23 pipeline on macOS (Apple Silicon, CPU inference, same pinned package versions) gives 35/40 correct, 4 wrong, 1 no prediction (87.5%; 89.74% when a prediction exists). Two consecutive runs were identical.
--   Cause: Depth maps reproduce the original values; YOLO11n-seg outputs differ slightly from the original machine (confidence up to ~2%, instance count in 4/40 images). Targets 3312 and 5605 flip from correct to wrong; 5605 was the borderline gap case (0.3561 vs 0.36).
+-   Cause: Depth maps match the original values to within 0.01% relative difference, with no ordering change; YOLO11n-seg outputs differ slightly from the original machine (confidence up to ~2%, instance count in 4/40 images). Targets 3312 and 5605 flip from correct to wrong; 5605 was the borderline gap case (0.3561 vs 0.36).
 -   Decision: Steps 24 onward run on macOS against this baseline; `results/predicted_role_validation/predicted_role_validation.csv` now holds the macOS result. The 37/40 figure is the original-machine result. Report the drift as hardware sensitivity in 27.
 
 ## Planned work (24-30)
