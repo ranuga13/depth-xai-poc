@@ -378,6 +378,13 @@ The POC investigates whether physical scene roles and relative depth can provide
 
 ## Planned work (24-30)
 
+### 23S - Segmentation mask alignment fix
+
+-   Bug: `YOLOSegmenter` resized the letterboxed model-resolution mask (224x640, padding included) directly to the image size, shifting and stretching every predicted mask.
+-   Fix: request masks in original image coordinates (`retina_masks=True`) and drop the resize. Over all 40 targets, mean IoU between the predicted target mask and the KINS visible mask rises from 0.702 to 0.768; 36/40 improve.
+-   Step 23 rerun (macOS): same occluder selections and outcomes as 23R (35 correct, 4 wrong, 1 no prediction); mean occluder mask IoU 0.7009 -> 0.8070, median 0.7851 -> 0.9209. Bbox-based quantities are unchanged.
+-   This is a coordinate bug fix, not threshold tuning; the frozen inference rule is unchanged.
+
 ### 24 - Fully predicted perturbation explanation
 
 -   Completed (macOS): `src/experiments/run_batch_predicted_roles.py` -> `results/batch_results_predicted_roles.csv`, 240 rows; 238 evaluated, 2 occluder slots unavailable (no occluder prediction, target 4042). Roles match the 23R validation run (asserted per target).
@@ -414,6 +421,7 @@ The original plan follows.
 -   Target mask has the lowest survival agreement (82.5%). Differences are similar for targets with a correct occluder (35) and the wrong ones (4), so the target and context masks, not occluder identity, drive most of the disagreement.
 -   Role ranking (declared rule: rank by delta confidence, comparable only if all three roles survive in both sources): blur 32 comparable, top-role agreement 59.4%, exact order 40.6%, mean Spearman 0.53; mask 27 comparable, 55.6%, 37.0%, 0.43. Chance levels are 33% (top role) and 17% (exact order). Non-survival excludes 8 (blur) and 13 (mask) target/perturbation pairs, which removes many of the strongest-effect cases.
 -   Mask alignment check (from 23A and 27): `YOLOSegmenter` resizes the letterboxed mask (224x640, padding included) directly to the image size. On 10 sampled targets, mean IoU with the KINS visible mask is 0.776 this way, against 0.845 using Ultralytics' correctly scaled polygons (`masks.xy`). This is a confirmed misalignment affecting 23-25 results; the fix and rerun are pending a decision.
+-   Superseded: the mask alignment fix (23S) changes the step 23-25 results above; see 23S and the reruns of 24 and 25.
 
 The original plan follows.
 

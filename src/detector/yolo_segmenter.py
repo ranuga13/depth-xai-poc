@@ -1,4 +1,3 @@
-import cv2
 import numpy as np
 from ultralytics import YOLO
 
@@ -8,7 +7,9 @@ class YOLOSegmenter:
         self.model = YOLO(model_path)
 
     def segment(self, image):
-        result = self.model(image, verbose=False)[0]
+        # retina_masks returns masks in original image coordinates; resizing the
+        # letterboxed mask (padding included) misaligned it with the image.
+        result = self.model(image, verbose=False, retina_masks=True)[0]
 
         instances = []
 
@@ -30,15 +31,9 @@ class YOLOSegmenter:
             mask = None
 
             if masks is not None and index < len(masks):
-                raw_mask = masks[index]
+                mask = masks[index] > 0.5
 
-                mask = cv2.resize(
-                    raw_mask,
-                    (image_width, image_height),
-                    interpolation=cv2.INTER_NEAREST
-                )
-
-                mask = mask > 0.5
+                assert mask.shape == (image_height, image_width)
 
             instances.append(
                 {
