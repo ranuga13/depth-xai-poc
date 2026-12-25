@@ -400,6 +400,18 @@ The POC investigates whether physical scene roles and relative depth can provide
 | Context | Blur | 40 | 95% | 0.007633 | 0.014375 | 0.852094 |
 
 -   Note for 25: the 16 KINS-role results were produced on the original machine. YOLO11n original confidences on macOS differ by at most 0.0085 (mean 0.0020) per target, so a same-machine comparison may require rerunning the KINS-role batch on macOS.
+-   Rerun after the 23S mask alignment fix (supersedes the table above): same 240 slots, 238 evaluated, same 2 unavailable.
+
+| Role | Intervention | Evaluated | Survival | Mean delta confidence | Median delta confidence | Mean bbox IoU |
+|---|---|---:|---:|---:|---:|---:|
+| Target | Mask | 40 | 65% | 0.227211 | 0.254664 | 0.817778 |
+| Target | Blur | 40 | 87.5% | 0.054182 | 0.028341 | 0.872051 |
+| Occluder | Mask | 39 | 94.87% | -0.001596 | 0.003579 | 0.896950 |
+| Occluder | Blur | 39 | 97.44% | -0.023647 | -0.011241 | 0.916885 |
+| Context | Mask | 40 | 95% | 0.043378 | 0.025969 | 0.834966 |
+| Context | Blur | 40 | 97.5% | -0.032322 | -0.010744 | 0.860935 |
+
+-   With aligned masks the target effect is stronger and the context effect weaker: the misaligned target mask had covered part of the context and missed part of the car. The macOS KINS-role reference (16) is target mask 80% / 0.1311, context mask 92.5% / 0.0780.
 
 The original plan follows.
 
