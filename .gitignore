@@ -79,3 +79,6 @@ logs/
 
 # Held-out depth cache
 results/depth_heldout/
+
+# D-RISE faithful saliency maps
+results/drise_faithful/maps/

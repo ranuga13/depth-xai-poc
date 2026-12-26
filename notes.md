@@ -430,10 +430,27 @@
   - So this shows the detector is not sensitive to these regions, not that they matter.
   - A random baseline that avoids target pixels would be needed to test whether context is special.
 
+### 27E - D-RISE Implementation Check
+
+- New script: `src/experiments/run_drise_faithful.py`
+- The step 20 D-RISE was simplified compared with the original paper:
+  - 8 x 8 grid (paper: 16 x 16), no random shift of the masks, 500 masks (paper: 5000)
+  - score = box IoU x confidence (paper also uses class probabilities and objectness, which YOLO11n does not give)
+- Reran with the paper's settings, two scoring versions ("paper" = IoU x same class; "confidence" = IoU x same class x confidence):
+
+| Version | Target on top | Positive Spearman | Mean Spearman | Exact order match |
+|---|---:|---:|---:|---:|
+| Simplified (step 20) | 37 / 40 | 32 / 40 | 0.46 | 15 / 40 |
+| Paper | 37 / 40 | 32 / 40 | 0.45 | 14 / 40 |
+| Confidence | 37 / 40 | 32 / 40 | 0.41 | 12 / 40 |
+
+- **The step 20 conclusions still hold**: D-RISE ranks the target first in 37/40; agreement with perturbation is moderate (median Spearman 0.5).
+- Same 3 targets (1873, 4042, 4293) put the occluder on top in every version.
+- Step 20 reported 34/40 positive and mean 0.5; against the Mac re-baseline of step 16 this is 32/40 and 0.46.
+
 ### Still to do in 27
 
 - held-out targets (need manual validation, like step 14)
-- D-RISE implementation check
 
 ---
 

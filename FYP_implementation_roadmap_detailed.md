@@ -512,10 +512,23 @@ The original plan follows.
 -   Target: beats area-matched random in 26/40 (KINS) and 29/40 (predicted) targets. Mean delta confidence 0.131 vs 0.079 random (KINS, p = 0.050) and 0.227 vs 0.105 (predicted, p = 0.002). Survival is similar for KINS (80% vs 81% random) and lower for predicted (65% vs 78%). The step 18 conclusion (semantic target masking is stronger than random) survives area matching, more clearly for predicted target masks than for KINS masks.
 -   Occluder and context: same-area random rectangles are far more damaging than the role regions themselves (random survival 33-64% vs role 93-98%; random mean delta 0.11-0.14). Confound: large random rectangles in the target window usually cover the target, while the occluder and context roles exclude it by construction. So this baseline shows the detector is insensitive to these regions compared with arbitrary nearby regions of the same size, not that they matter. A target-excluding random baseline would be needed to test whether context is special among non-target pixels.
 
+#### 27E - D-RISE implementation check
+
+-   Step 20 (`run_drise_batch.py`) deviates from D-RISE (Petsiuk et al., CVPR 2021) in: 8 x 8 grid instead of 16 x 16; no random mask shift; N = 500 instead of 5000; similarity IoU x confidence instead of IoU x class-probability cosine x objectness; only proposals with confidence >= 0.25. Correct as implemented: masking I x M, max over proposals, and ranking roles by mean saliency (min-max normalisation does not change the order).
+-   `src/experiments/run_drise_faithful.py` -> `results/drise_faithful/` (maps cached, not committed). Paper settings: 16 x 16 grid, p = 0.5, bilinear upsampling with random shift, N = 5000, proposals >= 0.01, seed 27. YOLO11n gives only a label and one confidence (no class-probability vector or objectness), so two weights are computed from the same masks: "paper" = max IoU x [same class]; "confidence" = max IoU x [same class] x confidence.
+-   Compared with KINS-role mask perturbation (step 20 rule, lost = original confidence; Mac re-baseline of 16):
+
+| Variant | Target top | Occluder top | Positive Spearman | Mean / median Spearman | Exact order | Top-role agreement |
+|---|---:|---:|---:|---:|---:|---:|
+| Simplified (step 20) | 37 | 3 | 32 | 0.46 / 0.5 | 15 | 26 |
+| Paper | 37 | 3 | 32 | 0.45 / 0.5 | 14 | 26 |
+| Confidence | 37 | 3 | 32 | 0.41 / 0.5 | 12 | 26 |
+
+-   The same three targets (1873, 4042, 4293) have the occluder on top in every variant. The paper variant gives the same role order as the simplified one in 31/40 targets. The step 20 conclusions hold under the faithful implementation: D-RISE puts the target first in 37/40, and agreement with perturbation is moderate (median Spearman 0.5). The step 20 figures of 34/40 positive and mean 0.5 become 32/40 and 0.46 against the Mac re-baseline perturbation CSV; the D-RISE maps themselves were not rerun.
+
 #### 27 - Remaining
 
 -   Held-out evaluation on new targets (needs manual validation of reference occluders, as in 14), including non-occluded cases.
--   D-RISE implementation check against the original method.
 
 The original plan follows.
 
