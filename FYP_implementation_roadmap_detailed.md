@@ -464,7 +464,7 @@ The original plan follows.
 -   Aggregate, blur: target remains strongest (KINS 0.0319, predicted 0.0542). Occluder and context means are both negative in every source (blur tends to raise confidence slightly), and their order flips for predicted roles (-0.0236 vs -0.0323); a difference between two small negative means is not treated as a change in pattern.
 -   Pattern: by mean drop, target > context > occluder persists for mask in all three sources. KINS and 22 are almost identical, so depth-based occluder choice does not change the findings.
 -   Per target (declared rule: lost detection = strongest effect; several lost = tie), mask: target is top role in 23/40 (KINS) vs 33/40 (predicted); context 11 vs 2; occluder 5 vs 2. Blur: target 23 vs 24; context 6 vs 8; occluder 9 vs 6. Predicted top role matches KINS in 27/40 (mask) and 31/40 (blur) targets.
--   Disagreement: with predicted roles the mask explanation concentrates on the target and largely loses the context-dominant cases. Mask areas explain this: predicted context is about 75% of the KINS context area (median ratio 0.761), because the context window is built from the predicted visible box rather than the KINS amodal box; predicted target masks are similar at the median (1.05) but larger on average (1.46).
+-   Disagreement: with predicted roles the mask explanation concentrates on the target and largely loses the context-dominant cases. Mask areas contribute (27B shows area is not the whole explanation): predicted context is about 75% of the KINS context area (median ratio 0.761), because the context window is built from the predicted visible box rather than the KINS amodal box; predicted target masks are similar at the median (1.05) but larger on average (1.46).
 -   Conclusion on this sample: the fully predicted method supports the main finding that the target dominates and the occluder has little effect on average. It does not reproduce the strength of context effects or the per-target context-dominant cases. This is a consequence of the context definition, not only of prediction error.
 
 The original plan follows.
@@ -479,6 +479,34 @@ The original plan follows.
 - A useful outcome is quantified agreement or disagreement; no predetermined numerical acceptance threshold has been established.
 
 ### 27 - Sensitivity and robustness
+
+-   Started (macOS, aligned masks). Mask alignment (first priority) was fixed in 23S. Hardware sensitivity is recorded in 23R.
+-   Frozen configuration (steps 23-26): target match IoU 0.30; dedup bbox IoU 0.80 AND mask IoU 0.70; min bbox overlap ratio 0.01; max normalized gap 0.36; min depth difference 0.05; candidate region scale 1.35; context scale 1.5; occluder correctness bbox IoU OR mask IoU >= 0.50 (evaluation only); blur kernel 31x31.
+
+#### 27A - Role inference threshold sensitivity
+
+-   `src/experiments/run_role_inference_sensitivity.py` -> `results/role_inference_sensitivity/`. One setting varied at a time around the frozen configuration; the frozen run reproduces the committed 23 statuses (asserted). Tuned on the same 40 targets, so this measures stability, not generalization.
+-   Stable (35/40 across the tested range): candidate region scale 1.0-2.0, dedup bbox IoU 0.7-0.9, dedup mask IoU 0.6-0.8, min depth difference 0-0.25, min overlap ratio 0.01-0.10, target match IoU 0.2-0.3.
+-   Normalized gap: no value gets every case right. 0.25 gives 36/40 (fixes 3501); 0.37-0.45 fix 5605 but break 4293 (35/40); 0.50 gives 34/40. On macOS the 0.36 point chosen in 23I is not the best value, which shows it was fitted to the original machine's outputs. It stays frozen; it is not re-tuned on this sample.
+-   Depth threshold: harmless up to 0.25; 0.5 loses one case, 1.0 drops to 27/40 and 2.0 to 18/40 (mostly no prediction). The foreground cue is robust because typical depth advantages are well above the threshold.
+-   Overlap ratio 0.0 drops to 25/40: without a minimum overlap, distant candidates pass the geometry check.
+-   Target match IoU 0.4/0.5 loses 2/4 targets to association failure.
+-   Evaluation threshold: at 0.3-0.4, 1873 and 3312 count as correct (37/40); at 0.7, 4581 becomes wrong (34/40). 3312 sits at bbox IoU 0.499 against 0.50, so one of the 23R hardware flips is an evaluation-threshold edge case rather than a clearly wrong occluder.
+
+#### 27B - Context window scale sensitivity
+
+-   `src/experiments/run_context_scale_sensitivity.py` -> `results/context_scale_sensitivity/`. Context role perturbed at scales 1.0, 1.25, 1.5, 2.0, 2.5 for KINS and predicted roles; the 1.5 rows reproduce the committed 16 and 24 context results (asserted).
+-   Mask, mean delta confidence (KINS / predicted): 1.0: -0.032 / -0.050; 1.25: 0.043 / 0.005; 1.5: 0.078 / 0.043; 2.0: 0.030 / -0.011; 2.5: 0.008 / -0.025. Blur stays near zero or negative at every scale.
+-   The context effect is not monotonic in window size and is largest at the frozen 1.5. At 1.0 and at 2.0 and above, masking context changes confidence by about zero or raises it. The claim that context materially influences detection therefore holds for the chosen window, not for context in general.
+-   Correction to 26: area alone does not explain the weaker predicted context effect. Predicted context at 2.0 (median area 20,771 px) is larger than KINS context at 1.5 (12,446 px) but gives -0.011 vs 0.078. Window placement (centred on the predicted visible box vs the KINS amodal box) matters as well as size.
+
+#### 27 - Remaining
+
+-   Held-out evaluation on new targets (needs manual validation of reference occluders, as in 14), including non-occluded cases.
+-   Area-matched, seeded random baseline (18 used non-area-matched, unseeded masks).
+-   D-RISE implementation check against the original method.
+
+The original plan follows.
 
 -   Planned checks: Target matching IoU, normalized gap, dedup thresholds and physical-occluder correctness thresholds. If feasible, use a held-out image-level sample, including non-occluded cases, and an area-matched seeded random baseline.
 -   Proposed decision: Separate tuning from evaluation; report sensitivity rather than choose thresholds solely to maximize the existing 40-case result. Verify mask alignment with original image coordinates and check D-RISE implementation details.

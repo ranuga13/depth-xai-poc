@@ -1,0 +1,42 @@
+parameter,value,is_frozen,correct,wrong,no_prediction,target_match_failed,accuracy,became_correct,became_incorrect
+max_normalized_gap,0.25,False,36,3,1,0,0.9,3501,
+max_normalized_gap,0.3,False,35,4,1,0,0.875,,
+max_normalized_gap,0.35,False,35,4,1,0,0.875,,
+max_normalized_gap,0.36,True,35,4,1,0,0.875,,
+max_normalized_gap,0.37,False,35,4,1,0,0.875,5605,4293
+max_normalized_gap,0.4,False,35,4,1,0,0.875,5605,4293
+max_normalized_gap,0.45,False,35,4,1,0,0.875,5605,4293
+max_normalized_gap,0.5,False,34,5,1,0,0.85,5605,4293 6648
+min_depth_difference,0.0,False,35,4,1,0,0.875,,
+min_depth_difference,0.025,False,35,4,1,0,0.875,,
+min_depth_difference,0.05,True,35,4,1,0,0.875,,
+min_depth_difference,0.1,False,35,4,1,0,0.875,,
+min_depth_difference,0.25,False,35,4,1,0,0.875,,
+min_depth_difference,0.5,False,34,4,2,0,0.85,,4551
+min_depth_difference,1.0,False,27,4,9,0,0.675,,1470 4292 4293 4551 4581 6030 7259 7544
+min_depth_difference,2.0,False,18,2,20,0,0.45,,68 1470 3264 3500 3502 4292 4293 4551 4581 5536 6030 6648 6729 7029 7149 7259 7544
+candidate_region_scale,1.0,False,35,4,1,0,0.875,,
+candidate_region_scale,1.2,False,35,4,1,0,0.875,,
+candidate_region_scale,1.35,True,35,4,1,0,0.875,,
+candidate_region_scale,1.5,False,35,4,1,0,0.875,,
+candidate_region_scale,1.75,False,35,4,1,0,0.875,,
+candidate_region_scale,2.0,False,35,4,1,0,0.875,,
+min_bbox_overlap_ratio,0.0,False,25,14,1,0,0.625,5605,3502 3529 4292 4293 4581 5536 6648 6667 7149 7259 7544
+min_bbox_overlap_ratio,0.01,True,35,4,1,0,0.875,,
+min_bbox_overlap_ratio,0.05,False,35,4,1,0,0.875,,
+min_bbox_overlap_ratio,0.1,False,35,4,1,0,0.875,,
+dedup_bbox_iou,0.7,False,35,4,1,0,0.875,,
+dedup_bbox_iou,0.8,True,35,4,1,0,0.875,,
+dedup_bbox_iou,0.9,False,35,4,1,0,0.875,,
+dedup_mask_iou,0.6,False,35,4,1,0,0.875,,
+dedup_mask_iou,0.7,True,35,4,1,0,0.875,,
+dedup_mask_iou,0.8,False,35,4,1,0,0.875,,
+target_match_iou,0.2,False,35,4,1,0,0.875,,
+target_match_iou,0.3,True,35,4,1,0,0.875,,
+target_match_iou,0.4,False,34,4,0,2,0.85,,7149
+target_match_iou,0.5,False,32,4,0,4,0.8,,3502 4581 7149
+correctness_iou,0.3,False,37,2,1,0,0.925,1873 3312,
+correctness_iou,0.4,False,37,2,1,0,0.925,1873 3312,
+correctness_iou,0.5,True,35,4,1,0,0.875,,
+correctness_iou,0.6,False,35,4,1,0,0.875,,
+correctness_iou,0.7,False,34,5,1,0,0.85,,4581

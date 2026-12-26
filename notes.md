@@ -350,7 +350,7 @@
   - target is the top role in **23 / 40** (KINS) vs **33 / 40** (predicted)
   - context is the top role in **11 / 40** vs **2 / 40**
   - predicted top role matches KINS in 27 / 40 targets (mask) and 31 / 40 (blur)
-- Why the context effect shrinks:
+- Why the context effect shrinks (partly; see 27B):
   - predicted context regions are only **~75% the size** of KINS context regions
   - the context window is built from the predicted *visible* target box, while KINS uses the larger *amodal* box
   - predicted target masks are about the same size at the median, larger on average
@@ -358,6 +358,56 @@
   - The fully predicted method **supports the main finding**: the target dominates and the occluder has little effect on average.
   - It **does not reproduce the strength of context effects** or the targets where context was most influential.
   - This comes from how context is defined, not only from prediction error.
+
+---
+
+## 27 - Sensitivity and Robustness (started)
+
+- Mask alignment was already fixed (23S); hardware sensitivity is covered in 23R.
+
+### 27A - Role Inference Threshold Sensitivity
+
+- New script: `src/experiments/run_role_inference_sensitivity.py`
+- Varied one setting at a time around the frozen values; the frozen run reproduces step 23 exactly.
+- **Stable** (stays at 35 / 40):
+  - candidate region scale 1.0 - 2.0
+  - dedup thresholds
+  - depth threshold 0 - 0.25
+  - overlap ratio 0.01 - 0.10
+  - target match IoU 0.2 - 0.3
+- **Sensitive**:
+  - normalized gap: no value fixes every case
+    - 0.25 -> 36 / 40 (fixes 3501)
+    - 0.37 - 0.45 -> fixes 5605 but breaks 4293
+    - on the Mac, 0.36 is not the best value; it was fitted to the original machine
+    - kept frozen, not re-tuned
+  - depth threshold 1.0 -> 27 / 40, 2.0 -> 18 / 40
+  - overlap ratio 0.0 -> 25 / 40 (distant candidates get accepted)
+  - correctness threshold 0.3 - 0.4 -> 37 / 40 (3312 is at bbox IoU 0.499, right on the 0.50 line)
+
+### 27B - Context Window Scale Sensitivity
+
+- New script: `src/experiments/run_context_scale_sensitivity.py`
+- Context perturbed at window scales 1.0, 1.25, 1.5, 2.0, 2.5 for KINS and predicted roles.
+- Mean confidence drop from context masking (KINS / predicted):
+
+| Scale | KINS | Predicted |
+|---|---:|---:|
+| 1.0 | -0.032 | -0.050 |
+| 1.25 | 0.043 | 0.005 |
+| **1.5 (frozen)** | **0.078** | **0.043** |
+| 2.0 | 0.030 | -0.011 |
+| 2.5 | 0.008 | -0.025 |
+
+- The context effect **peaks at the frozen 1.5** and is about zero or negative at other sizes.
+- So "context matters" holds **for the chosen window**, not for context in general.
+- **Correction to 26:** smaller area is not the whole explanation for the weaker predicted context. Predicted context at 2.0 is larger than KINS at 1.5 but still has no effect. Where the window is centred (visible vs amodal box) matters too.
+
+### Still to do in 27
+
+- held-out targets (need manual validation, like step 14)
+- area-matched, seeded random baseline
+- D-RISE implementation check
 
 ---
 
@@ -382,7 +432,9 @@
 - 23 fully predicted role inference achieved **92.5% overall accuracy** and **94.87% accuracy when a prediction exists** on the original machine; **87.5% / 89.74%** on the Mac (23R).
 - Borderline threshold decisions are sensitive to the hardware the models run on (23R).
 - Fully predicted roles (24) keep the same **target > context > occluder** pattern as KINS roles.
-- With predicted roles, mask explanations concentrate on the target and lose most context-dominant cases, because the predicted context region is smaller (26).
+- With predicted roles, mask explanations concentrate on the target and lose most context-dominant cases (26).
+- The context effect depends strongly on the context window size and peaks at the chosen 1.5 (27B).
+- Occluder selection is stable for most settings; the normalized gap and the evaluation threshold are the sensitive ones (27A).
 - Predicted and KINS role explanations agree on survival in 92% of slots and usually agree on the most influential role under blur (81%), less so under mask (62.5%).
 - The fully predicted method shows that ground-truth occlusion annotations are not required for role inference.
 
