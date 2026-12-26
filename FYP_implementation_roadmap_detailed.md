@@ -500,6 +500,12 @@ The original plan follows.
 -   The context effect is not monotonic in window size and is largest at the frozen 1.5. At 1.0 and at 2.0 and above, masking context changes confidence by about zero or raises it. The claim that context materially influences detection therefore holds for the chosen window, not for context in general.
 -   Correction to 26: area alone does not explain the weaker predicted context effect. Predicted context at 2.0 (median area 20,771 px) is larger than KINS context at 1.5 (12,446 px) but gives -0.011 vs 0.078. Window placement (centred on the predicted visible box vs the KINS amodal box) matters as well as size.
 
+#### 27C - Held-out targets (prepared, awaiting manual validation)
+
+-   `src/experiments/select_heldout_targets.py` -> `results/heldout/heldout_candidates.csv`, `heldout_review.csv`, review images in `results/heldout/review/` (not committed). Image-level hold-out: no image containing any of the 50 targets screened in 13. One target per image, seed 27.
+-   50 occluded candidates (step 13 filter; KINS reference occluder exists; YOLO11n matches the target) and 20 unoccluded candidates (occlusion <= 0.02, same size limits, no KINS reference occluder; the correct output is no occluder).
+-   `src/experiments/run_heldout_evaluation.py` runs the frozen 23 selection and the 24 perturbations (predicted and KINS roles) on targets marked Valid. Not yet run: the manual review (as in 14) must be completed first. No settings may be changed after seeing held-out results.
+
 #### 27 - Remaining
 
 -   Held-out evaluation on new targets (needs manual validation of reference occluders, as in 14), including non-occluded cases.

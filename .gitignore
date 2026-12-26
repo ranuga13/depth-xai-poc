@@ -76,3 +76,6 @@ logs/
 *.onnx
 *.ckpt
 *.engine
+
+# Held-out depth cache
+results/depth_heldout/

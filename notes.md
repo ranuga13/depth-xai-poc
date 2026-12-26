@@ -403,6 +403,15 @@
 - So "context matters" holds **for the chosen window**, not for context in general.
 - **Correction to 26:** smaller area is not the whole explanation for the weaker predicted context. Predicted context at 2.0 is larger than KINS at 1.5 but still has no effect. Where the window is centred (visible vs amodal box) matters too.
 
+### 27C - Held-Out Targets (waiting for manual review)
+
+- New scripts:
+  - `src/experiments/select_heldout_targets.py` (pick targets, draw review images)
+  - `src/experiments/run_heldout_evaluation.py` (run the frozen pipeline on targets marked Valid)
+- Held-out targets come from images that contain **none** of the original 50 screened targets; one target per image; fixed seed.
+- 50 occluded candidates (same filter as step 13) + 20 unoccluded candidates (correct answer: no occluder).
+- To do: review the images in `results/heldout/review/` and mark each row in `results/heldout/heldout_review.csv` as Valid / Invalid, then run the evaluation. Settings stay frozen.
+
 ### Still to do in 27
 
 - held-out targets (need manual validation, like step 14)
