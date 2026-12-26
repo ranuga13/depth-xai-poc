@@ -506,10 +506,15 @@ The original plan follows.
 -   50 occluded candidates (step 13 filter; KINS reference occluder exists; YOLO11n matches the target) and 20 unoccluded candidates (occlusion <= 0.02, same size limits, no KINS reference occluder; the correct output is no occluder).
 -   `src/experiments/run_heldout_evaluation.py` runs the frozen 23 selection and the 24 perturbations (predicted and KINS roles) on targets marked Valid. Not yet run: the manual review (as in 14) must be completed first. No settings may be changed after seeing held-out results.
 
+#### 27D - Area-matched, seeded random baseline
+
+-   `src/experiments/run_area_matched_baseline.py` -> `results/area_matched_baseline/`. For each target, role source (KINS, predicted) and role, 10 random rectangles with the role mask's pixel area and bounding-box aspect ratio, centred uniformly in the step 18 window (1.5 x KINS amodal box), seed fixed per (target, role); black masking only. Realised area matches well (median ratio 0.997). Rule: lost detection = strongest effect; a role beats random when its effect exceeds the median of its draws. Wilcoxon signed-rank on numeric pairs (both survived).
+-   Target: beats area-matched random in 26/40 (KINS) and 29/40 (predicted) targets. Mean delta confidence 0.131 vs 0.079 random (KINS, p = 0.050) and 0.227 vs 0.105 (predicted, p = 0.002). Survival is similar for KINS (80% vs 81% random) and lower for predicted (65% vs 78%). The step 18 conclusion (semantic target masking is stronger than random) survives area matching, more clearly for predicted target masks than for KINS masks.
+-   Occluder and context: same-area random rectangles are far more damaging than the role regions themselves (random survival 33-64% vs role 93-98%; random mean delta 0.11-0.14). Confound: large random rectangles in the target window usually cover the target, while the occluder and context roles exclude it by construction. So this baseline shows the detector is insensitive to these regions compared with arbitrary nearby regions of the same size, not that they matter. A target-excluding random baseline would be needed to test whether context is special among non-target pixels.
+
 #### 27 - Remaining
 
 -   Held-out evaluation on new targets (needs manual validation of reference occluders, as in 14), including non-occluded cases.
--   Area-matched, seeded random baseline (18 used non-area-matched, unseeded masks).
 -   D-RISE implementation check against the original method.
 
 The original plan follows.

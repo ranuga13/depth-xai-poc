@@ -412,10 +412,27 @@
 - 50 occluded candidates (same filter as step 13) + 20 unoccluded candidates (correct answer: no occluder).
 - To do: review the images in `results/heldout/review/` and mark each row in `results/heldout/heldout_review.csv` as Valid / Invalid, then run the evaluation. Settings stay frozen.
 
+### 27D - Area-Matched Random Baseline
+
+- New script: `src/experiments/run_area_matched_baseline.py`
+- Fixes the step 18 weaknesses: random masks now have the **same pixel area** as the role mask, sit in the same local window, and use a **fixed seed**.
+- 10 random rectangles per target / role / source; black masking only.
+- **Target vs same-size random patch:**
+
+| Source | Target beats random | Target mean drop | Random mean drop | Wilcoxon p |
+|---|---:|---:|---:|---:|
+| KINS | 26 / 40 | 0.131 | 0.079 | 0.050 |
+| Predicted | 29 / 40 | 0.227 | 0.105 | 0.002 |
+
+- The step 18 conclusion **still holds with area matching**: masking the target hurts more than masking a random patch of the same size (clearer for predicted masks).
+- **Occluder and context lose to random patches**: random patches of the same size are much more damaging.
+  - Reason: a big random patch in the target window usually covers the target, while the occluder and context roles never include target pixels.
+  - So this shows the detector is not sensitive to these regions, not that they matter.
+  - A random baseline that avoids target pixels would be needed to test whether context is special.
+
 ### Still to do in 27
 
 - held-out targets (need manual validation, like step 14)
-- area-matched, seeded random baseline
 - D-RISE implementation check
 
 ---
