@@ -479,6 +479,8 @@
 - The context effect depends strongly on the context window size and peaks at the chosen 1.5 (27B).
 - Occluder selection is stable for most settings; the normalized gap and the evaluation threshold are the sensitive ones (27A).
 - Predicted and KINS role explanations agree on survival in 92% of slots and usually agree on the most influential role under blur (81%), less so under mask (62.5%).
+- Target masking beats a random patch of the same size (26-29 / 40 targets); occluder and context do not, because random patches in the window usually cover the target (27D).
+- D-RISE conclusions are the same with the paper's settings: target on top in 37 / 40, median Spearman 0.5 (27E).
 - The fully predicted method shows that ground-truth occlusion annotations are not required for role inference.
 
 ---
@@ -502,8 +504,28 @@
 - Froze the normalized-gap threshold at `0.36` after failure analysis to avoid continuous overfitting.
 - Kept KINS only as an evaluation reference in 23.
 - In a final real-image system, the target can be selected directly from detector predictions instead of KINS.
-- Moved all experiments to the Mac and re-baselined steps 13, 16, 22 and 23 there.
-- Fixed segmentation mask alignment by using `retina_masks=True` instead of resizing the letterboxed mask.
-- Missing role predictions are recorded as **unavailable**, never as zero effect or survival.
-- Role-ranking comparisons use a declared rule: rank by confidence drop, compare only when all three roles survive in both sources.
-- Each roadmap step now goes on its own git branch.
+
+## Changes Made on the Mac and Why (23R onwards)
+
+- **Re-baselined steps 13, 16, 22 and 23 on the Mac.**
+  - Why: the same code gave 35 / 40 on the Mac vs 37 / 40 on the original GPU machine (23R). Small floating-point differences flip borderline threshold decisions. All new steps run on the Mac, so the comparison numbers must come from the Mac too, or differences would mix method effects with hardware effects.
+- **Fixed segmentation mask alignment (`retina_masks=True`, no resize).**
+  - Why: the old code stretched a letterboxed 224 x 640 mask to the image size, so every predicted mask was shifted. Any result built on predicted masks (23-25) measured the wrong pixels. This is a bug fix, not tuning: occluder choices did not change.
+- **Reran 23-25 after the fix, each on its own branch.**
+  - Why: the bug changed predicted mask pixels, so the perturbation results had to be recomputed. Separate branches keep the before and after results side by side.
+- **Kept the frozen thresholds (e.g. normalized gap 0.36) after the Mac re-baseline, even though 0.25 scores better on the Mac.**
+  - Why: re-tuning on the same 40 targets after seeing results is overfitting. 27A reports the sensitivity instead.
+- **Missing role predictions are recorded as unavailable, never as zero effect or survival.**
+  - Why: "no occluder found" is not the same as "masking the occluder had no effect". Counting it as zero would make the occluder look weaker than it is.
+- **Role ranking only compared when all three roles survive (25); a lost detection counts as the strongest effect (26, 27D).**
+  - Why: a lost detection has no confidence to compare, so a rule is needed. The rule is declared before looking at results, and both versions are reported, so the mask figures in 25 are known to exclude the strongest cases.
+- **Context window scale tested at 1.0-2.5 (27B).**
+  - Why: 1.5 was chosen once and never checked. The test showed the context effect only appears around 1.5, so the context claim must be limited to that window. It also corrected the 26 explanation (area alone does not explain the weaker predicted context).
+- **Held-out targets chosen from new images, with unoccluded cases (27C).**
+  - Why: all thresholds were set on the same 40 targets, so the 35 / 40 result is optimistic. New images test whether the frozen rule generalises; unoccluded cars test whether it invents occluders that are not there. Manual review comes first, as in step 14, so the reference occluders can be trusted.
+- **Area-matched, seeded random baseline (27D).**
+  - Why: the step 18 random masks were a different size from the role masks and were not seeded, so "target beats random" might have only meant "bigger mask beats smaller mask". Matching area and fixing the seed removes that and makes the result repeatable.
+- **Paper-faithful D-RISE rerun (27E).**
+  - Why: step 20 used a reduced D-RISE (8 x 8 grid, no shift, 500 masks, IoU x confidence). The thesis compares against D-RISE, so the comparison must hold for the method as published. It does: same top-role counts and similar correlation.
+- **One git branch per step or rerun.**
+  - Why: each step's code and results can be reviewed, compared or rolled back on their own.
