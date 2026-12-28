@@ -82,3 +82,7 @@ results/depth_heldout/
 
 # D-RISE faithful saliency maps
 results/drise_faithful/maps/
+
+# Re-ignore after the results/ negation above
+results/**/.DS_Store
+results/**/*.numbers
