@@ -361,7 +361,7 @@
 
 ---
 
-## 27 - Sensitivity and Robustness (started)
+## 27 - Sensitivity and Robustness
 
 - Mask alignment was already fixed (23S); hardware sensitivity is covered in 23R.
 
@@ -403,14 +403,41 @@
 - So "context matters" holds **for the chosen window**, not for context in general.
 - **Correction to 26:** smaller area is not the whole explanation for the weaker predicted context. Predicted context at 2.0 is larger than KINS at 1.5 but still has no effect. Where the window is centred (visible vs amodal box) matters too.
 
-### 27C - Held-Out Targets (waiting for manual review)
+### 27C - Held-Out Targets
 
 - New scripts:
   - `src/experiments/select_heldout_targets.py` (pick targets, draw review images)
   - `src/experiments/run_heldout_evaluation.py` (run the frozen pipeline on targets marked Valid)
 - Held-out targets come from images that contain **none** of the original 50 screened targets; one target per image; fixed seed.
 - 50 occluded candidates (same filter as step 13) + 20 unoccluded candidates (correct answer: no occluder).
-- To do: review the images in `results/heldout/review/` and mark each row in `results/heldout/heldout_review.csv` as Valid / Invalid, then run the evaluation. Settings stay frozen.
+- Manual review: **68 Valid** (48 occluded, 20 unoccluded), **2 Invalid**:
+  - 29576: the KINS occluder is the car two ahead, not the one hiding the target
+  - 41081: YOLO's box covers half the target and half the car behind it (checked at full resolution)
+- Review criteria (written down because step 14's were not recorded): Invalid if the boxes are on different objects, the red mask misses the car, the yellow occluder is not what hides the car, or (unoccluded group) something is actually in front of the car.
+- Ran once with the frozen settings; nothing changed afterwards.
+- **Occluder selection on new images:**
+
+| Group | Targets | Correct | Wrong | No prediction | Target not matched |
+|---|---:|---:|---:|---:|---:|
+| Occluded | 48 | **36 (75%)** | 10 | 1 | 1 |
+| Unoccluded | 20 | **17** no occluder | 2 false occluder | - | 1 |
+
+- Occluded: **75% overall, 78% when a prediction exists**, vs 87.5% / 89.7% on the 40 development targets.
+  - About 12 points lower on new images: the thresholds were tuned on the development set, so the 35 / 40 was optimistic.
+  - Wrong picks are almost all a different nearby car (one bicycle).
+- Unoccluded: the method correctly finds no occluder for 17 / 20 cars; it invents one (a nearby car) for 2.
+- **Perturbation on new occluded targets (mask, KINS roles | predicted roles):**
+
+| Role | Survival | Mean confidence drop |
+|---|---:|---:|
+| Target | 71% \| 68% | 0.182 \| 0.205 |
+| Context | 83% \| 94% | 0.065 \| 0.116 |
+| Occluder | 98% \| 96% | 0.028 \| 0.011 |
+
+- **target > context > occluder still holds** on new images, for both role sources and for mask and blur.
+- Context matters more here than on the development set (KINS context masking loses 17% of detections vs 7.5%).
+- The step 26 finding that predicted roles weaken context does not clearly repeat: predicted context loses fewer detections but has a larger drop when the car survives.
+- Unoccluded cars: masking the target removes the detection 75-84% of the time; masking context does almost nothing (median about zero).
 
 ### 27D - Area-Matched Random Baseline
 
@@ -448,10 +475,6 @@
 - Same 3 targets (1873, 4042, 4293) put the occluder on top in every version.
 - Step 20 reported 34/40 positive and mean 0.5; against the Mac re-baseline of step 16 this is 32/40 and 0.46.
 
-### Still to do in 27
-
-- held-out targets (need manual validation, like step 14)
-
 ---
 
 # Main Findings So Far
@@ -481,6 +504,8 @@
 - Predicted and KINS role explanations agree on survival in 92% of slots and usually agree on the most influential role under blur (81%), less so under mask (62.5%).
 - Target masking beats a random patch of the same size (26-29 / 40 targets); occluder and context do not, because random patches in the window usually cover the target (27D).
 - D-RISE conclusions are the same with the paper's settings: target on top in 37 / 40, median Spearman 0.5 (27E).
+- On 48 new occluded targets the frozen occluder rule is correct in **75%** (78% when it predicts), about 12 points below the development set; it correctly reports no occluder for 17 / 20 unoccluded cars (27C).
+- The **target > context > occluder** ordering holds on the held-out targets (27C).
 - The fully predicted method shows that ground-truth occlusion annotations are not required for role inference.
 
 ---

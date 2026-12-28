@@ -2,7 +2,7 @@
 
 Project: Depth-Consistent and Occlusion-Aware Explanation of 2D Object Detectors (DORP-XAI).
 
-Status: 1-26 completed according to the reported experiments; 27-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
+Status: 1-27 completed according to the reported experiments; 28-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
 
 ## Research objective and experimental logic
 
@@ -500,11 +500,24 @@ The original plan follows.
 -   The context effect is not monotonic in window size and is largest at the frozen 1.5. At 1.0 and at 2.0 and above, masking context changes confidence by about zero or raises it. The claim that context materially influences detection therefore holds for the chosen window, not for context in general.
 -   Correction to 26: area alone does not explain the weaker predicted context effect. Predicted context at 2.0 (median area 20,771 px) is larger than KINS context at 1.5 (12,446 px) but gives -0.011 vs 0.078. Window placement (centred on the predicted visible box vs the KINS amodal box) matters as well as size.
 
-#### 27C - Held-out targets (prepared, awaiting manual validation)
+#### 27C - Held-out targets
 
 -   `src/experiments/select_heldout_targets.py` -> `results/heldout/heldout_candidates.csv`, `heldout_review.csv`, review images in `results/heldout/review/` (not committed). Image-level hold-out: no image containing any of the 50 targets screened in 13. One target per image, seed 27.
 -   50 occluded candidates (step 13 filter; KINS reference occluder exists; YOLO11n matches the target) and 20 unoccluded candidates (occlusion <= 0.02, same size limits, no KINS reference occluder; the correct output is no occluder).
--   `src/experiments/run_heldout_evaluation.py` runs the frozen 23 selection and the 24 perturbations (predicted and KINS roles) on targets marked Valid. Not yet run: the manual review (as in 14) must be completed first. No settings may be changed after seeing held-out results.
+-   `src/experiments/run_heldout_evaluation.py` runs the frozen 23 selection and the 24 perturbations (predicted and KINS roles) on targets marked Valid -> `heldout_role_validation.csv`, `heldout_perturbation_results.csv`, `heldout_perturbation_summary.csv`. Run once, on the Mac, with the frozen configuration; nothing was changed after seeing results.
+-   Manual review (written criteria, since 14's were not recorded): Invalid if the KINS and YOLO boxes are on different objects, the target mask does not cover the visible car, the KINS occluder is not what hides the target (or an unannotated object/image edge hides most of it), or, for unoccluded cars, something is actually in front. Context was not a rejection reason. Result: 68 Valid (48 occluded, 20 unoccluded), 2 Invalid: 29576 (KINS occluder is the car two ahead, not the one hiding the target) and 41081 (YOLO's matched box, conf 0.26, IoU 0.37, covers half the target and half the car behind it; flagged by the reviewer, confirmed at full resolution with AI assistance).
+-   Occluder selection (KINS reference, same correctness rule as 23):
+
+| Group | Targets | Correct | Wrong | No prediction | Target match failed |
+|---|---:|---:|---:|---:|---:|
+| Occluded | 48 | 36 (75.0%) | 10 | 1 | 1 |
+| Unoccluded | 20 | 17 no occluder | 2 false occluder | - | 1 |
+
+-   Occluded: 75.0% overall and 78.3% (36/46) when a prediction exists, against 87.5% / 89.7% on the 40 development targets (Mac). The frozen rule loses about 12 points on new images, consistent with its thresholds having been fitted on the development set. 9 of the 10 wrong picks are another car, mostly with mask IoU 0 against the reference (a different vehicle, not a boundary disagreement); one is a bicycle. 16858 fails segmentation matching (target IoU 0.21 < 0.30).
+-   Unoccluded: 17/20 correctly get no occluder (17/19 when the target is matched); 52962 and 38390 get a nearby car as a false occluder; 93288 is not matched by the segmenter.
+-   Perturbation, occluded targets, mask (survival / mean delta confidence over surviving detections; KINS roles | predicted roles): target 70.8% / 0.182 | 68.1% / 0.205; context 83.3% / 0.065 | 93.6% / 0.116; occluder 97.9% / 0.028 | 95.7% / 0.011. Blur: target 0.100 | 0.073, context 0.034 | 0.007, occluder -0.010 | -0.004.
+-   The development-set ordering target > context > occluder holds on held-out targets for both role sources and both perturbations. Context matters more on held-out targets than on the development set (KINS context mask survival 83% vs 92.5%). The 26 finding that predicted roles weaken the context effect does not replicate cleanly: predicted context loses fewer detections (94% vs 83%) but has a larger mean drop among survivors (0.116 vs 0.065), so the two sources are not directly comparable on this measure.
+-   Unoccluded targets: masking the target removes the detection in 75% (KINS) / 84% (predicted) of cases; context masking has a median effect of about zero.
 
 #### 27D - Area-matched, seeded random baseline
 
@@ -525,10 +538,6 @@ The original plan follows.
 | Confidence | 37 | 3 | 32 | 0.41 / 0.5 | 12 | 26 |
 
 -   The same three targets (1873, 4042, 4293) have the occluder on top in every variant. The paper variant gives the same role order as the simplified one in 31/40 targets. The step 20 conclusions hold under the faithful implementation: D-RISE puts the target first in 37/40, and agreement with perturbation is moderate (median Spearman 0.5). The step 20 figures of 34/40 positive and mean 0.5 become 32/40 and 0.46 against the Mac re-baseline perturbation CSV; the D-RISE maps themselves were not rerun.
-
-#### 27 - Remaining
-
--   Held-out evaluation on new targets (needs manual validation of reference occluders, as in 14), including non-occluded cases.
 
 The original plan follows.
 
