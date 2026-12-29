@@ -2,7 +2,7 @@
 
 Project: Depth-Consistent and Occlusion-Aware Explanation of 2D Object Detectors (DORP-XAI).
 
-Status: 1-27 and 29 completed according to the reported experiments; 28 complete except the pipeline diagram; 30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
+Status: 1-30 completed according to the reported experiments, except the hand-drawn pipeline diagram (28) and the optional standalone demo (30). The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
 
 ## Research objective and experimental logic
 
@@ -376,7 +376,7 @@ The POC investigates whether physical scene roles and relative depth can provide
 -   Cause: Depth maps match the original values to within 0.01% relative difference, with no ordering change; YOLO11n-seg outputs differ slightly from the original machine (confidence up to ~2%, instance count in 4/40 images). Targets 3312 and 5605 flip from correct to wrong; 5605 was the borderline gap case (0.3561 vs 0.36).
 -   Decision: Steps 24 onward run on macOS against this baseline; `results/predicted_role_validation/predicted_role_validation.csv` now holds the macOS result. The 37/40 figure is the original-machine result. Report the drift as hardware sensitivity in 27.
 
-## Planned work (24-30)
+## Completed work (24-30)
 
 ### 23S - Segmentation mask alignment fix
 
@@ -603,30 +603,41 @@ The original plan follows.
 - Optional standalone demo: ordinary image -> YOLO detection selection -> segmentation association -> depth/role inference -> perturbation results and role overlays. This is a proposed integration task, not a completed feature.
 - Final deliverables: reproducible repository, configuration/dependency record, figures, tables, thesis and limitations. Do not describe planned outputs as completed.
 
-## Main findings so far
+#### 30 - Implemented
 
--   Target perturbation generally has the strongest effect; context can also materially influence detection. Occluder effects are weaker and scene-dependent on average.
--   Increasing synthetic coverage degrades confidence, localization and survival on the selected sample.
--   Semantic target masking has a stronger average effect than the current non-area-matched random baseline.
--   D-RISE and role perturbation show partial ranking agreement and provide complementary explanation perspectives.
--   Predicted depth recovers the expected order for 40/40 selected known pairs; automatic selection with KINS geometry reaches 95%.
--   Fully predicted role inference reaches 92.5% on the same selected 40 targets after exploratory refinement. Fully predicted downstream explanation agreement is not yet established.
+-   `README.md`: setup, data layout, model downloads, the order to run the scripts in to rebuild every result, hardware note and scope.
+-   `FYP_methodology.md`: role definitions for all three sources, pseudocode for fully predicted role inference, perturbations, target matching and survival, the experiment list with n, the frozen configuration with source files, environment, and the annotation-assisted vs fully predicted distinction. Written from the code, not from memory.
+-   The end sections of this file (main findings, methodological changes, limitations) were rewritten to match steps 23-29. They previously reported the pre-held-out 92.5% and said no independent estimate existed.
+-   Not implemented: standalone demo (detector-selected targets on arbitrary images); the pipeline diagram is to be drawn by hand.
+
+## Main findings (final)
+
+-   Role effects differ: target > context > occluder for mask and blur, for KINS, depth + KINS geometry and fully predicted roles, on development and held-out targets. The occluder has little average effect.
+-   Target masking beats an area-matched seeded random baseline (26/40 KINS, p = 0.050; 29/40 predicted, p = 0.002). Occluder and context comparisons with this baseline are confounded by target overlap.
+-   The context effect holds for the 1.5 x window and is about zero or negative at 1.0 and at 2.0 and above.
+-   Increasing synthetic coverage degrades survival (100% -> 37.5%), confidence and localisation monotonically.
+-   Predicted depth recovers occlusion order for 40/40 validated pairs; with KINS geometry, automatic occluder selection reaches 38/40.
+-   Fully predicted occluder inference: 35/40 on the development set (Mac), **36/48 (75%) on held-out targets**, and 17/20 correct no-occluder decisions on unoccluded cars.
+-   Predicted-role explanations agree with KINS-role explanations on survival in 92% of slots and preserve the ordering, but not the per-target context effects.
+-   D-RISE ranks the target first in 37/40 targets, with median Spearman 0.5 against perturbation rankings; this holds with the paper's settings (27E). The two methods are complementary.
 
 ## Important methodological changes
 
 -   KINS-defined roles -\> predicted depth with KINS geometry -\> predicted masks, boxes and depth.
 -   Explicit occlusion IDs -\> relative depth ordering.
--   Strict visible-box overlap -\> expanded neighborhood and normalized spatial gap.
+-   Strict visible-box overlap -\> expanded neighbourhood and normalised spatial gap.
 -   Geometry/depth ranking -\> proximity, depth advantage and confidence ranking.
 -   Class-independent deduplication and physical-object evaluation instead of requiring identical occluder labels.
 -   Separate saliency comparison (D-RISE) from the proposed intervention pipeline.
--   Freeze inference after exploratory refinement; avoid further tuning on the same sample.
+-   Freeze inference after exploratory refinement; no tuning after the Mac re-baseline, the mask fix or the held-out results.
+-   Mac CPU re-baseline of all results (23R); segmentation mask alignment fix (23S); held-out evaluation (27C); area-matched seeded baseline (27D); paper-faithful D-RISE check (27E).
 
 ## Key limitations to retain
 
--   Selected 40-target sample, potentially repeated images; no independent generalization estimate yet.
--   KINS still identifies evaluation targets and provides reference occluders; standalone detector-selected target integration remains unverified.
--   Perturbations can introduce out-of-distribution artifacts and differ in area; confidence means exclude unmatched cases where numeric confidence is unavailable.
--   Synthetic occlusion is rectangular and not realistic; relative depth and geometry are heuristic cues, not proof of occlusion.
--   Deduplication may merge distinct objects; the OR-based IoU correctness criterion may accept imperfect masks.
--   The current POC measures detector sensitivity, not causal attribution or explanation correctness in an absolute sense.
+-   Development targets were manually selected and used for tuning; the held-out set is the generalisation estimate but is also manually screened. One dataset, one class (car), one detector.
+-   KINS still identifies evaluation targets and provides reference occluders; detector-selected targets on arbitrary images are not implemented.
+-   Perturbations are out-of-distribution edits; black masks keep the object's silhouette. Masked occluded targets survive far more often than masked unoccluded ones (71% vs 25% held-out), which is unexplained.
+-   Confidence means exclude lost detections; survival is always reported alongside them.
+-   Relative depth has no metric scale; segmentation and target association can fail (4042).
+-   Results differ slightly between GPU and CPU; all reported numbers are Mac CPU re-baselines.
+-   The POC measures detector sensitivity to interventions, not causal attribution or explanation correctness in an absolute sense.

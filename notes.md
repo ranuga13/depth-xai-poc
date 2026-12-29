@@ -504,6 +504,15 @@
 
 ---
 
+## 30 - Thesis Integration
+
+- New `README.md`: how to set up, where the data and models go, and the order to run every script to rebuild the results.
+- New `FYP_methodology.md`: exact definitions of target / occluder / context for all three role sources, pseudocode for the fully predicted pipeline, the experiments with their n, and the frozen settings with the file each comes from. Written from the code.
+- Rewrote the old "Main findings / limitations" at the end of the roadmap, which still said 92.5% and "no independent test yet".
+- Not done: the standalone demo (optional) and the hand-drawn pipeline diagram.
+
+---
+
 # Main Findings So Far
 
 - The **target region is usually the strongest contributor** to detector confidence.
