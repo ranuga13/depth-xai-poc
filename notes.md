@@ -599,3 +599,16 @@
   - Why: these are thesis deliverables, not scratch output; the PDFs are vector copies for print.
 - **Relabelled the 4042 failure as a target-matching failure (28).**
   - Why: drawing it showed the segmenter matched the occluding car as the target (mask IoU 0.91 with the occluder). Calling it a missing occluder or a depth failure would misdescribe the cause, and its step 24 "target" rows actually mask the occluder.
+- **Wrote the interpretation as a separate document, `FYP_interpretation.md` (29).**
+  - Why: the roadmap and notes are a step-by-step log; the thesis needs the results organised by research question. A separate document can be lifted into the results and discussion chapters without the log's history.
+- **Used the held-out results as the headline accuracy (75%), with the development figure (87.5%) beside it (29).**
+  - Why: the thresholds were tuned on the 40 development targets, so their accuracy is optimistic. The held-out set is the fair estimate of how the method does on new images.
+- **Every claim states what it does not support, and a claim-to-evidence table links each one to its step and figure (29).**
+  - Why: the roadmap warns against claiming causal proof, that occluders always matter, or superiority over D-RISE. Writing the limits next to each claim, and tracing every claim to a result, stops the thesis saying more than the experiments show.
+- **Corrected two findings in this file that overstated the results (29).**
+  - "Context has a noticeable effect" now says it holds only for the 1.5 x window. Why: 27B showed the effect is about zero or negative at other window sizes.
+  - "Ground-truth occlusion annotations are not required" now says predicted roles work but imperfectly. Why: 75% held-out accuracy and the context differences (26, 27C) do not show annotations are unnecessary.
+- **Toned down three explanations in the draft interpretation before committing (29).**
+  - Why: they described why D-RISE ranks the occluder first, why the wrong occluder is chosen, and why false occluders are accepted, but had not been checked case by case. They now state only what was observed.
+- **Reported the masked-occluded-target survival gap as an open question, not explained (29).**
+  - Why: masked occluded cars stay detected far more often than masked fully visible cars (71% vs 25% held-out). The existing results cannot tell whether this comes from the black silhouette, the surrounding objects or the matching rule, so guessing would be an unsupported claim. It is listed under limitations and future work instead.
