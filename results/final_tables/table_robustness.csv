@@ -1,0 +1,20 @@
+check,range tested,result
+27A max_normalized_gap,0.25-0.5,correct occluders 34-36 of 40 (frozen 35)
+27A min_depth_difference,0-2,correct occluders 18-35 of 40 (frozen 35)
+27A candidate_region_scale,1-2,correct occluders 35-35 of 40 (frozen 35)
+27A min_bbox_overlap_ratio,0-0.1,correct occluders 25-35 of 40 (frozen 35)
+27A dedup_bbox_iou,0.7-0.9,correct occluders 35-35 of 40 (frozen 35)
+27A dedup_mask_iou,0.6-0.8,correct occluders 35-35 of 40 (frozen 35)
+27A target_match_iou,0.2-0.5,correct occluders 32-35 of 40 (frozen 35)
+27A correctness_iou,0.3-0.7,correct occluders 34-37 of 40 (frozen 35)
+"27B context scale, mask, kins",1.0-2.5,1: -0.032; 1.25: +0.043; 1.5: +0.078; 2: +0.030; 2.5: +0.008
+"27B context scale, mask, predicted",1.0-2.5,1: -0.049; 1.25: +0.004; 1.5: +0.043; 2: -0.011; 2.5: -0.025
+"27D area-matched random, kins context",10 seeded draws per target,role beats random 5/40; mean drop 0.078 vs 0.122; p=0.010
+"27D area-matched random, kins occluder",10 seeded draws per target,role beats random 3/40; mean drop 0.004 vs 0.142; p=0.002
+"27D area-matched random, kins target",10 seeded draws per target,role beats random 26/40; mean drop 0.131 vs 0.079; p=0.050
+"27D area-matched random, predicted context",10 seeded draws per target,role beats random 7/40; mean drop 0.043 vs 0.107; p=0.018
+"27D area-matched random, predicted occluder",10 seeded draws per target,role beats random 2/39; mean drop -0.002 vs 0.124; p=0.002
+"27D area-matched random, predicted target",10 seeded draws per target,role beats random 29/40; mean drop 0.227 vs 0.105; p=0.002
+27E D-RISE simplified,40 targets,target top 37/40; positive Spearman 32/40; mean Spearman 0.46; exact order 15/40
+27E D-RISE paper,40 targets,target top 37/40; positive Spearman 32/40; mean Spearman 0.45; exact order 14/40
+27E D-RISE confidence,40 targets,target top 37/40; positive Spearman 32/40; mean Spearman 0.41; exact order 12/40

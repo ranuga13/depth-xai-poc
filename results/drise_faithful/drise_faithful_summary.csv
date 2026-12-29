@@ -1,0 +1,4 @@
+variant,targets,drise_top_target,drise_top_occluder,drise_top_context,positive_spearman,mean_spearman,median_spearman,exact_order_agreement,top_role_agreement
+simplified,40,37,3,0,32,0.4625,0.5,15,26
+paper,40,37,3,0,32,0.45,0.5,14,26
+confidence,40,37,3,0,32,0.4125,0.5,12,26
