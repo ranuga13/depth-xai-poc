@@ -1,0 +1,5 @@
+evaluation set,targets,correct,correct when a prediction exists,other outcomes
+"Dev, depth + KINS geometry (22)",40,38 (95.0%),38/40 (95.0%),wrong occluder 2
+"Dev, fully predicted (23)",40,35 (87.5%),35/39 (89.7%),"wrong occluder 4, no occluder predicted 1"
+Held-out occluded (27C),48,36 (75.0%),36/46 (78.3%),"wrong occluder 10, no occluder predicted 1, target not segmented 1"
+Held-out unoccluded (27C),20,17 (85.0%),17/19 (89.5%),"false occluder 2, target not segmented 1"

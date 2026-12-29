@@ -1,0 +1,15 @@
+setting,value
+Explained detector,YOLO11n (yolo11n.pt)
+Geometry provider,"YOLO11n-seg (yolo11n-seg.pt), retina_masks=True"
+Depth,Depth Anything V2 Small (relative; larger = closer)
+Target match IoU (detector and segmenter),0.30
+Instance deduplication,bbox IoU 0.80 and mask IoU 0.70
+Candidate region scale,1.35 x target box
+Min bbox overlap ratio,0.01
+Max normalized gap,0.36
+Min depth difference,0.05
+Context window,"1.5 x target box, excluding target and occluder"
+Perturbations,black mask; Gaussian blur 31 x 31
+Survival,same-class detection with IoU >= 0.30 against the target box
+Occluder correctness (evaluation only),bbox IoU or mask IoU >= 0.50 vs KINS occluder
+Hardware,"Apple Mac, CPU inference (all reported results re-baselined there)"

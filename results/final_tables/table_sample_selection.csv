@@ -1,0 +1,4 @@
+set,screened,YOLO11n matched,manually validated,selection
+Development,50,42,40,"step 13 filter: car, occlusion 0.20-0.60, size limits; first 50 by annotation order"
+"Held-out, occluded",50,50,48,"same filter, images with none of the 50 development targets, one per image, seed 27"
+"Held-out, unoccluded",20,20,20,"occlusion <= 0.02, no KINS occluder, same size limits"

@@ -86,3 +86,6 @@ results/drise_faithful/maps/
 # Re-ignore after the results/ negation above
 results/**/.DS_Store
 results/**/*.numbers
+
+# Step 28 thesis figures are deliverables
+!results/final_figures/*.png
