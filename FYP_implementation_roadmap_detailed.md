@@ -2,7 +2,7 @@
 
 Project: Depth-Consistent and Occlusion-Aware Explanation of 2D Object Detectors (DORP-XAI).
 
-Status: 1-27 completed according to the reported experiments; 28-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
+Status: 1-27 completed according to the reported experiments; 28 in progress (pipeline diagram outstanding); 29-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
 
 ## Research objective and experimental logic
 
@@ -560,6 +560,18 @@ The original plan follows.
 - Suggested figure sequence: reference vs predicted pipeline; example role overlays and relative depth; six perturbation examples; aggregate role effects; synthetic coverage curves; D-RISE saliency/ranking; predicted vs reference paired differences; failure examples.
 - Suggested tables: dataset/sample selection, model and threshold configuration, role inference accuracy, six intervention metrics, paired agreement and robustness.
 - Use consistent role colors, units, legends and denominators. Mark missing observations and avoid charts that imply unmatched confidence values were zero.
+
+#### 28 - Implemented
+
+-   `src/experiments/make_final_figures.py` builds every chart and table from the committed CSVs (no model runs) -> `results/final_figures/` (PNG 200 dpi + vector PDF, committed) and `results/final_tables/` (`tables.md` plus one CSV per table).
+-   `src/experiments/make_example_figures.py` builds the image figures (runs YOLO11n / YOLO11n-seg on the Mac; depth and D-RISE maps from the 16, 27C and 27E caches).
+-   Charts: role survival and mean confidence drop for five role sources (dev KINS, dev depth + KINS geometry, dev predicted, held-out KINS, held-out predicted), synthetic occlusion curves, occluder selection outcomes (dev and held-out), context window scale, threshold sensitivity, predicted-minus-KINS paired differences.
+-   Image figures: KINS vs predicted roles with relative depth (68, 148); the six interventions on 68; failures (36732 wrong occluder, 52962 false occluder, 4042, 93288 target not segmented); paper-faithful D-RISE maps with role outlines (68, and 4293 where D-RISE ranks the occluder first).
+-   Tables: sample selection, frozen configuration, occluder selection accuracy, role intervention metrics, predicted vs KINS agreement and ranking, robustness (27A-E).
+-   Conventions: one colour per role in every figure (target blue, occluder orange, context green; validated colour-blind-safe), denominators on every panel, confidence drops labelled as means over surviving detections, unavailable slots excluded rather than plotted as zero, failures shown alongside successes.
+-   Step 17 rerun on the Mac so all figures share one baseline: 0/160 survival changes, mean absolute confidence-change difference 0.003.
+-   Finding while drawing failures: in 4042 the segmenter's matched "target" is the KINS occluder (mask IoU 0.91 with the occluder, 0.04 with the 1,996-pixel visible target; bbox IoU 0.356 passes the 0.30 match threshold). The "no occluder" outcome is a target association failure, which pins down the 23G explanation. The step 24 predicted-role rows for 4042 therefore perturb the occluder as if it were the target.
+-   Outstanding: pipeline diagram (better drawn by hand than generated).
 
 ### 29 - Final interpretation
 

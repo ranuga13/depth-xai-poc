@@ -477,6 +477,20 @@
 
 ---
 
+## 28 - Final Figures and Tables (in progress)
+
+- New scripts:
+  - `src/experiments/make_final_figures.py`: all charts and tables from the committed CSVs, no models run
+  - `src/experiments/make_example_figures.py`: example images (roles + depth, the six interventions, failures, D-RISE)
+- Outputs: `results/final_figures/` (PNG + PDF, committed) and `results/final_tables/tables.md`
+- Same colour for each role in every figure: **target blue, occluder orange, context green**.
+- Every panel shows its n; confidence drops are labelled as averages over detections that survived; missing slots are left out, never drawn as zero.
+- Reran step 17 (synthetic occlusion) on the Mac so all figures use the same machine: no survival changes, confidence change differs by 0.003 on average.
+- Found while drawing failure examples: for **4042** the segmenter matched the car in front (the occluder) as the target, so "no occluder" is really a target-matching failure.
+- Still to do: pipeline diagram.
+
+---
+
 # Main Findings So Far
 
 - The **target region is usually the strongest contributor** to detector confidence.
