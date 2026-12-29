@@ -491,10 +491,23 @@
 
 ---
 
+## 29 - Final Interpretation
+
+- New document: `FYP_interpretation.md`
+- Answers the three research questions with the numbers, plus D-RISE, failure causes, limitations, a claim-to-evidence table and future work.
+- Answers in short:
+  - Roles differ: **target > context > occluder**, on development and held-out targets.
+  - More occlusion means worse detection, steadily (survival 100% -> 37.5%).
+  - Predicted depth + segmentation **partly** replace annotations: 75% occluder accuracy on new images, same ordering, but context effects differ.
+- Corrected two findings below that overstated things (context in general; annotations not needed).
+- Open question found: masking the visible part of an occluded car often does not remove the detection (71% held-out survival), but masking a fully visible car usually does (25%). Not yet explained.
+
+---
+
 # Main Findings So Far
 
 - The **target region is usually the strongest contributor** to detector confidence.
-- **Context can also have a noticeable effect**.
+- **Context can also have a noticeable effect**, but only for the chosen 1.5 x window (27B).
 - **Foreground occluder influence is weak or mixed on average**.
 - The project should not claim that occluders are always highly important.
 - Increasing synthetic target occlusion causes:
@@ -520,7 +533,7 @@
 - D-RISE conclusions are the same with the paper's settings: target on top in 37 / 40, median Spearman 0.5 (27E).
 - On 48 new occluded targets the frozen occluder rule is correct in **75%** (78% when it predicts), about 12 points below the development set; it correctly reports no occluder for 17 / 20 unoccluded cars (27C).
 - The **target > context > occluder** ordering holds on the held-out targets (27C).
-- The fully predicted method shows that ground-truth occlusion annotations are not required for role inference.
+- The fully predicted method infers occluders without KINS occlusion labels with useful but imperfect accuracy (75% on new images) and keeps the main ordering; it does not reproduce per-target context effects, so annotations are not shown to be unnecessary in general.
 
 ---
 

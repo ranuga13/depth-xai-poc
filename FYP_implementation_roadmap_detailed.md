@@ -2,7 +2,7 @@
 
 Project: Depth-Consistent and Occlusion-Aware Explanation of 2D Object Detectors (DORP-XAI).
 
-Status: 1-27 completed according to the reported experiments; 28 in progress (pipeline diagram outstanding); 29-30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
+Status: 1-27 and 29 completed according to the reported experiments; 28 complete except the pipeline diagram; 30 planned. The remaining roadmap is proposed, not completed. This record summarizes the conversation rather than an independent audit of the repository.
 
 ## Research objective and experimental logic
 
@@ -582,6 +582,15 @@ The original plan follows.
 - Address three questions: do physical roles have different intervention effects; does increasing occlusion degrade detection; can predicted depth and geometry recover useful role explanations without reference geometry?
 - Explain D-RISE as a complementary baseline, not a component of the proposed pipeline. Discuss saliency vs intervention sensitivity without equating their scores.
 - Separate evidence already observed from conclusions contingent on 24-26. Discuss selected sample, threshold tuning, relative depth ambiguity, segmentation error and perturbation artifacts.
+
+#### 29 - Implemented
+
+-   `FYP_interpretation.md`: answers to the three research questions with figures and table references, D-RISE as a complementary baseline, failure mechanisms, limitations, a claim-evidence map and future work.
+-   RQ1: target > context > occluder holds across role sources, perturbations, and dev and held-out targets; the context claim is limited to the 1.5 window; the occluder has little average effect.
+-   RQ2: synthetic occlusion degrades survival monotonically (100% -> 37.5% from 10% to 70%).
+-   RQ3: partly. Fully predicted occluder inference reaches 75% on held-out targets (87.5% dev), 17/20 correct no-occluder; the ordering is preserved but per-target context effects are not.
+-   Corrected two overstated findings in notes.md (context in general; annotations not required).
+-   Open issue: masked occluded targets survive far more often than masked unoccluded ones (71% vs 25% held-out). This is unexplained (silhouette, context/occluder or matching rule) and is listed as a limitation and future work.
 
 ### 30 - Thesis/report integration
 
