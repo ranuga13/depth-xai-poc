@@ -568,3 +568,21 @@
   - Why: step 20 used a reduced D-RISE (8 x 8 grid, no shift, 500 masks, IoU x confidence). The thesis compares against D-RISE, so the comparison must hold for the method as published. It does: same top-role counts and similar correlation.
 - **One git branch per step or rerun.**
   - Why: each step's code and results can be reviewed, compared or rolled back on their own.
+- **Wrote down the manual review criteria before the held-out review (27C).**
+  - Why: step 14's criteria were never recorded, so the held-out screening could not be described or repeated. Written rules make it reproducible and stop the review drifting between images.
+- **Marked held-out target 41081 Invalid.**
+  - Why: the reviewer was unsure about its boxes. At full resolution, YOLO's matched box (confidence 0.26) covers half the target and half the car behind it, so the detection being explained is not cleanly the target. This was decided before running the evaluation, so it could not be influenced by the results.
+- **Ran the held-out evaluation once, with nothing changed afterwards.**
+  - Why: a held-out test is only fair if the method cannot be adjusted after seeing it. The lower held-out accuracy (75% vs 87.5%) is reported as the honest estimate rather than tuned away.
+- **Ignored `.DS_Store` and `.numbers` files under `results/`.**
+  - Why: the review sheet was saved from Numbers, and macOS adds `.DS_Store` files. Neither is a result, and an earlier `.gitignore` rule re-includes everything under `results/`, so they had to be ignored after that rule.
+- **Reran step 17 (synthetic occlusion) on the Mac.**
+  - Why: it was the last result still from the original machine. Without the rerun, one figure would mix hardware with method differences. It matched closely (no survival changes, 0.003 mean confidence difference).
+- **Built all final figures and tables with scripts that read the committed CSVs (28).**
+  - Why: older figures in `results/` were made before the Mac re-baseline or the mask fix. Regenerating from the committed CSVs guarantees every thesis figure matches the reported numbers and can be rebuilt with one command.
+- **Same colour per role in every figure, n on every panel, missing results left out (28).**
+  - Why: the roadmap asks for consistent roles and denominators. Fixed colours stop readers misreading roles between figures, and plotting missing slots as zero would understate effects (e.g. a lost detection is the strongest effect, not zero).
+- **Committed the final figure PNGs (with PDFs) despite PNGs normally being ignored in `results/`.**
+  - Why: these are thesis deliverables, not scratch output; the PDFs are vector copies for print.
+- **Relabelled the 4042 failure as a target-matching failure (28).**
+  - Why: drawing it showed the segmenter matched the occluding car as the target (mask IoU 0.91 with the occluder). Calling it a missing occluder or a depth failure would misdescribe the cause, and its step 24 "target" rows actually mask the occluder.
